@@ -27,11 +27,11 @@ Pour Bucket, la marge est étroite : plus rapide, R08 échoue ; plus lent, le re
 
 Quand Time bouge, les étages changent aussi de longueur, ce qui faisait dévier la hauteur de 21 cents à Wear 55. Ils mettent maintenant 6 s à suivre Time : 3,9 cents (5 au plus). Changer Wear ou de mode garde la vitesse d’avant. L’avance de la tête de boucle est bornée à 10 % de Time.
 
-## Bucket : le départ d’un geste lent
+## Bucket : le départ d’un geste lent, essayé puis retiré
 
-À l’écoute, un geste lent sonnait « cranté ». Le glissement lui-même est lisse, mais il partait trop sec, et la boucle rejoue ce départ à chaque passage : la hauteur montait en escalier, d’environ 60 cents par répétition. L’inertie de Tape l’arrondit déjà.
+À la première écoute, un geste lent sonnait « cranté » (2/5). La boucle rejoue le départ du geste à chaque passage : la hauteur monte par marches d’environ 60 cents par répétition. Un départ adouci (constante de 80 ms) arrondissait ces marches à la mesure, de 51 à 14 cents en 20 ms.
 
-La constante de Bucket dépend maintenant du chemin à parcourir : 80 ms sous 4 ms d’écart, 16 ms au-delà de 12 ms, valeur intermédiaire entre les deux. Un geste lent part donc doucement (14 cents au plus en 20 ms) et un saut garde ses 278 ms.
+À l’aveugle, la différence ne s’entend pas de façon fiable, et le geste lent d’origine a été préféré (5/5 contre 3/5). La constante unique de 16 ms revient.
 
 ## Ajustements après l’écoute de CNVS-12
 

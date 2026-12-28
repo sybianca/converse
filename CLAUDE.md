@@ -10,7 +10,7 @@
 Si deux sources se contredisent, ou si une exigence est infaisable, arrête-toi et dis-le. Ne tranche pas en silence.
 
 ## État
-Conception terminée. CNVS-10 à CNVS-13 faits : moteur à cinq modes, mouvement de Time et outils hors ligne, sans plugin ni interface. Prochaine étape : CNVS-14, après la réécoute de Bucket (cnvs-13-bucket). Les prototypes sonores passent avant l’interface.
+Conception terminée. CNVS-10 à CNVS-13 faits : moteur à cinq modes, mouvement de Time et outils hors ligne, sans plugin ni interface. Prochaine étape : CNVS-14, en cours. Les prototypes sonores passent avant l’interface.
 
 ## Famille
 Confine, Contort et Convect sont en lecture seule. Aucun chemin vers eux dans la compilation. Le code repris est copié avec sa notice et sa révision. Pour le ducking, le code de Confine fait foi, pas sa maquette. Seul écart accepté : Release va jusqu’à 3 000 ms.

@@ -46,7 +46,7 @@ Ordre commun, à chaque passage : somme de l’entrée et du retour, Low cut, Hi
 | Mode | Chaîne avant l’écriture, dans l’ordre | Wobble | Quand Time bouge |
 | --- | --- | --- | --- |
 | **Clean** | Saturation douce symétrique, puis passe-haut et passe-bas à un pôle selon Wear | Dérive sinusoïdale lente de la tête, 0,15 Hz | Fondu de 50 ms entre deux têtes |
-| **Bucket** | Compression 2:1, écrêtage asymétrique du circuit, expansion 1:2, passe-bas d’ordre 4 lié à l’horloge, souffle | Oscillation régulière de la tête, 0,8 Hz | Glissement, constante de 16 ms pour un saut, 80 ms pour un geste lent, vitesse bornée |
+| **Bucket** | Compression 2:1, écrêtage asymétrique du circuit, expansion 1:2, passe-bas d’ordre 4 lié à l’horloge, souffle | Oscillation régulière de la tête, 0,8 Hz | Glissement, constante de 16 ms, vitesse bornée |
 | **Tape** | Saturation de bande avec préaccentuation, perte de tête (passe-bas d’ordre 2) et bosse grave, souffle, pertes de niveau brèves | Pleurage (0,5 à 2 Hz) et scintillement (6 à 12 Hz) par bruits filtrés | Glissement du second ordre, 90 % du chemin en 400 ms |
 | **Digital** | Écrêtage du convertisseur, passe-bas d’entrée volontairement incomplet, échantillonnage à horloge fixe en Hz (32 kHz à Wear 0), troncature compandée (12 bits à Wear 0) | Gigue par paliers de l’horloge de lecture | Vitesse de lecture tenue par paliers de 40 ms |
 | **Diffuse** | Saturation, puis quatre passe-tout de Schroeder par voie (0,7 à 40 ms selon Wear) | Longueur des passe-tout, en quadrature | Fondu de 50 ms entre deux têtes |
