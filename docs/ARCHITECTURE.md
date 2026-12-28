@@ -156,10 +156,10 @@ Sous 20 ms l’oreille entend une note (200 Hz à 5 ms), les écarts de réponse
 | Réglage | Boucle | Sortie | En mono |
 | --- | --- | --- | --- |
 | **Straight** | Gauche vers gauche, droite vers droite, mêmes tirages des deux côtés | Telle quelle | Somme exacte |
-| **Wide** | Comme Straight, mais Wobble opposé et tirages indépendants | Voie droite retardée de 11 ms | Peigne dont le premier creux est à 45 Hz ; perte mesurée par R15 |
-| **Ping-pong** | Entrée réduite en mono vers la gauche, puis croisement complet | Telle quelle | Toutes les répétitions, niveau constant |
+| **Wide** | Comme Straight, mais Wobble opposé et tirages indépendants | Voie droite retardée de 11 ms | Peigne dont le premier creux est à 45 Hz ; 3 LU de perte en moyenne, **R15 non tenu** |
+| **Ping-pong** | Entrée réduite en mono vers la gauche, puis croisement complet | Doublée, car une seule voie parle à la fois | Toutes les répétitions, niveau constant |
 
-Width agit en mid/side comme dans Confine : **la somme mono ne change jamais**. Sur une source mono en Straight, il n’y a pas de signal latéral et Width reste sans effet. Le décalage de 11 ms est **à écouter**.
+Width agit en mid/side comme dans Confine : **la somme mono ne change jamais**. Sur une source mono en Straight, il n’y a pas de signal latéral et Width reste sans effet. Le décalage de 11 ms est **à écouter**. Réalisé en CNVS-20, détails et contradiction de R15 avec Wide dans l’[ADR 0007](adr/0007-stereo.md).
 
 ## Ducking
 

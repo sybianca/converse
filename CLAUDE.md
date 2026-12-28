@@ -10,7 +10,7 @@
 Si deux sources se contredisent, ou si une exigence est infaisable, arrête-toi et dis-le. Ne tranche pas en silence.
 
 ## État
-Conception terminée. Jalon J1 clos : moteur à cinq modes, mouvement de Time, Motion, emballement jusqu’à 125 % et outils hors ligne, écoutes acceptées. Ni plugin ni interface. Prochaine étape : CNVS-20, stéréo. Les prototypes sonores passent avant l’interface.
+Conception terminée. Jalon J1 clos : moteur à cinq modes, mouvement de Time, Motion, emballement jusqu’à 125 % et outils hors ligne, écoutes acceptées. Ni plugin ni interface. CNVS-20, stéréo : moteur écrit, en attente de l’écoute et d’une décision sur R15 en Wide (ADR 0007). Les prototypes sonores passent avant l’interface.
 
 ## Famille
 Confine, Contort et Convect sont en lecture seule. Aucun chemin vers eux dans la compilation. Le code repris est copié avec sa notice et sa révision. Pour le ducking, le code de Confine fait foi, pas sa maquette. Seul écart accepté : Release va jusqu’à 3 000 ms.
@@ -74,4 +74,5 @@ Les chiffres de conception : node tools/design-checks.mjs
 ## Compiler et tester
     cmake --preset release && cmake --build --preset release && ctest --preset release
     node tools/render-listening.mjs     # build/renders/cnvs-15/index.html
+    build/release/tools/converse-load   # charge, R24
 Les écoutes se font de préférence sur les sons de l’utilisateur, dans samples/, hors de Git (tools/render-samples.mjs).

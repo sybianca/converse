@@ -12,7 +12,29 @@ namespace
 {
 constexpr double kRampMs = 20.0;
 constexpr double kEffectDcCornerHz = 5.0;
+// Same corner as in the loop, the two tails would add up. Ping-pong is twice as loud on its side, and the right channel of
+// Wide comes later: there the tail has to fall sooner to be gone in time (R04).
+constexpr double kStereoDcCornerHz = 10.0;
 constexpr float kLoopInputLimit = 64.0f; // +36 dBFS: keeps a wild input from overflowing the loop
+
+// Just under the ceiling of the guard: Mix rounds after it, and a side alone in Ping-pong does reach it.
+constexpr float kSideCeiling = 1.995262f;
+float bounded (float x) noexcept { return std::clamp (x, -kSideCeiling, kSideCeiling); }
+
+// Mid/side on the effect: the mono sum never changes. At exactly 1 the samples are not touched. What Width adds to the
+// sides bends under the ceiling of the guard, on what the middle leaves free: a clip of each channel would move the sum.
+void applyWidth (float& left, float& right, float width) noexcept
+{
+    if (width == 1.0f)
+        return;
+    const float middle = 0.5f * (left + right), side = 0.5f * (left - right), free = kGuardCeiling - std::abs (middle);
+    const float untouched = std::max (kGuardKnee - std::abs (middle), std::abs (side));
+    float wide = width * side;
+    if (std::abs (wide) > untouched)
+        wide = untouched < free ? softClip (wide, untouched, free) : side;
+    left = bounded (middle + wide);
+    right = bounded (middle - wide);
+}
 
 double decibelsToGain (double db) noexcept { return std::pow (10.0, db / 20.0); }
 
@@ -32,6 +54,7 @@ void Engine::prepare (double sampleRate, int /*maxBlockSize*/)
     loop_.prepare (sampleRate, timeInfo().max);
     for (auto& dc : effectDc_)
         dc.prepare (sampleRate, kEffectDcCornerHz);
+    effectDcHz_.fill (kEffectDcCornerHz);
     reset();
 }
 
@@ -43,6 +66,7 @@ void Engine::reset() noexcept
         dc.reset();
     inputGate_.reset (inputGate_.target());
     makeup_.reset (makeup_.target());
+    width_.reset (width_.target());
     wet_.reset (wet_.target());
     output_.reset (output_.target());
 }
@@ -81,6 +105,8 @@ void Engine::updateTargets() noexcept
     loop.lowCutHz = parameter (Id::LowCut) < params::kLowCutOffBelowHz ? 0.0 : parameter (Id::LowCut);
     loop.highCutHz = parameter (Id::HighCut) > params::kHighCutOffAboveHz ? 0.0 : parameter (Id::HighCut);
 
+    loop.stereo = static_cast<Stereo> (static_cast<int> (parameter (Id::Stereo)));
+
     auto& motion = loop.motion;
     motion.effect = static_cast<MotionEffect> (static_cast<int> (parameter (Id::MotionType)));
     motion.place = static_cast<MotionPlace> (static_cast<int> (parameter (Id::MotionPlace)));
@@ -100,21 +126,44 @@ void Engine::updateTargets() noexcept
     loop_.set (loop);
     makeup_.setTarget (static_cast<float> (driveMakeup (loop.mode, loop.drive)), rampLength_);
 
+    width_.setTarget (static_cast<float> (share (Id::Width)), rampLength_);
+
     const bool bypassed = parameter (Id::Bypass) >= 0.5;
     inputGate_.setTarget (bypassed ? 0.0f : 1.0f, rampLength_);
     wet_.setTarget (bypassed ? 0.0f : static_cast<float> (parameter (Id::Mix) / 100.0), rampLength_);
     output_.setTarget (bypassed ? 1.0f : static_cast<float> (decibelsToGain (parameter (Id::Output))), rampLength_);
 }
 
+// With a single output there is nothing to spread.
+Stereo Engine::stereo (int numOut) const noexcept
+{
+    return numOut == 2 ? static_cast<Stereo> (static_cast<int> (parameter (params::Id::Stereo))) : Stereo::Straight;
+}
+
+void Engine::aimEffectDc (Stereo stereo) noexcept
+{
+    for (std::size_t c = 0; c < effectDc_.size(); ++c)
+    {
+        const bool sooner = stereo == Stereo::PingPong || (stereo == Stereo::Wide && c == 1);
+        const double hz = sooner ? kStereoDcCornerHz : kEffectDcCornerHz;
+        if (hz != effectDcHz_[c])
+            effectDc_[c].setCorner (sampleRate_, hz);
+        effectDcHz_[c] = hz;
+    }
+}
+
 void Engine::process (const float* const* in, int numIn, float* const* out, int numOut, int numSamples) noexcept
 {
     const FlushDenormals flush;
     updateTargets();
+    const auto stereoNow = stereo (numOut);
+    aimEffectDc (stereoNow);
 
     for (int i = 0; i < numSamples; ++i)
     {
         const float gate = inputGate_.next();
         const float makeup = makeup_.next();
+        const float width = width_.next();
         const float wet = wet_.next();
         const float gain = output_.next();
         // Read every input before writing: the buffers may be the same.
@@ -129,8 +178,16 @@ void Engine::process (const float* const* in, int numIn, float* const* out, int 
         for (int ch = 0; ch < numOut; ++ch)
         {
             const auto c = static_cast<std::size_t> (ch);
-            const float x = dry[c];
-            const float e = softClip (effectDc_[c].process (effect[c] * makeup), kGuardKnee, kGuardCeiling);
+            effect[c] = softClip (effectDc_[c].process (effect[c] * makeup), kGuardKnee, kGuardCeiling);
+        }
+        if (numOut == 2)
+            applyWidth (effect[0], effect[1], width);
+        if (stereoNow == Stereo::PingPong)
+            effect = { bounded (effect[0]), bounded (effect[1]) };
+        for (int ch = 0; ch < numOut; ++ch)
+        {
+            const auto c = static_cast<std::size_t> (ch);
+            const float x = dry[c], e = effect[c];
             // Skipping the sum keeps the dry sound bit-exact, the sign of zero included.
             const float mixed = wet == 0.0f ? x : x + wet * (e - x);
             out[ch][i] = gain == 1.0f ? mixed : mixed * gain;

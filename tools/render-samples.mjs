@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Blind listening on sounds of your own.
-//     CONVERSE_BEFORE=<tools directory of an older build> node tools/render-samples.mjs [set] [output directory]
-// Sets: "wild" compares with commit 6b1854d, "digital" with commit 5bbb8a4.
+//     node tools/render-samples.mjs [set] [output directory]
+// Sets: "stereo" (the latest), "wild" and "digital". The last two compare with an older build, whose tools directory
+// goes in CONVERSE_BEFORE: commit 6b1854d for "wild", 5bbb8a4 for "digital".
 // Reads samples/listening.json (never committed): [{ "file": "loop.wav", "kind": "drums", "bpm": 120 }, ...].
 // macOS only: afconvert reads any format.
 import { execFile } from 'node:child_process';
@@ -11,15 +12,9 @@ import { promisify } from 'node:util';
 
 const run = promisify(execFile);
 const kRate = 48000, kPeak = 0.7; // -3 dBFS
-const setName = process.argv[2] ?? 'digital';
-const out = resolve(process.argv[3] ?? join('build/renders', `cnvs-15-${setName}`));
+const setName = process.argv[2] ?? 'stereo';
+const out = resolve(process.argv[3] ?? join('build/renders', `${setName === 'stereo' ? 'cnvs-20' : 'cnvs-15'}-${setName}`));
 const before = process.env.CONVERSE_BEFORE;
-if (!before) {
-    console.error('set CONVERSE_BEFORE to the tools directory of an older build: see the top of this file');
-    process.exit(1);
-}
-const list = JSON.parse(readFileSync('samples/listening.json', 'utf8'));
-mkdirSync(join(out, 'raw'), { recursive: true });
 
 // Channels of a 32-bit float WAV.
 function readWav(path) {
@@ -48,6 +43,9 @@ function writeWav(path, [left, right]) {
 }
 const peakOf = (channels) => channels.reduce((m, c) => c.reduce((n, x) => Math.max(n, Math.abs(x)), m), 0);
 
+// Everything the page needs is declared below, in `sets`; the samples are only read once the set is known to be there.
+const list = JSON.parse(readFileSync('samples/listening.json', 'utf8'));
+mkdirSync(join(out, 'raw'), { recursive: true });
 const loaded = await Promise.all(list.map(async (s, i) => {
     const path = join(out, 'raw', `source-${i}.wav`);
     await run('afconvert', ['-f', 'WAVE', '-d', `LEF32@${kRate}`, join('samples', s.file), path]);
@@ -116,7 +114,35 @@ const digital = (name, kinds, title, sync, points, question) => ({ name, kinds, 
 const kSteady = [[12, 0.42], [12.02, 0]]; // Feedback 67
 const modes = ['Clean', 'Bucket', 'Tape', 'Digital', 'Diffuse'].map((mode) => [mode.toLowerCase(), mode, { settings: [`mode=${mode}`] }]);
 
+// CNVS-20. The delays of Wide are told apart by nothing but their label, revealed at the end.
+const kDelays = [6, 11, 18, 25];
+const wides = kDelays.map((ms) => [`wide-${ms}`, `Wide, voie droite à ${ms} ms`, { settings: ['stereo=Wide', '--wide-delay', String(ms)] }]);
+const straight = ['straight', 'Straight', { settings: ['stereo=Straight'] }];
+const kDelayQuestion = 'Quel extrait est le plus large sans que tu entendes deux attaques ? L’écho penche-t-il d’un côté dans l’un d’eux ?';
+const kMonoQuestion = 'Ici tout est en mono, et le niveau de l’écho n’est PAS compensé : c’est lui que tu juges. L’écho recule-t-il trop dans certains extraits ? Sonne-t-il creux ? Lesquels refuserais-tu ?';
+const stereo = [
+    { name: 'delay-drums', kinds: ['drums'], title: '1. Décalage de Wide, batterie dans Tape', settings: ['mode=Tape', 'time_sync=1/8.'], question: kDelayQuestion, items: wides },
+    { name: 'delay-vocal', kinds: ['vocal'], title: '2. Décalage de Wide, voix dans Diffuse', settings: ['mode=Diffuse', 'time_sync=1/4'], question: kDelayQuestion, items: wides },
+    { name: 'delay-synth', kinds: ['synth'], title: '3. Décalage de Wide, synthé dans Tape', settings: ['mode=Tape', 'time_sync=1/8.'], question: kDelayQuestion, items: wides },
+    { name: 'mono-drums', kinds: ['drums'], title: '4. En mono : batterie dans Tape', settings: ['mode=Tape', 'time_sync=1/8.'], question: kMonoQuestion, items: [straight, ...wides], mono: true, matched: false },
+    { name: 'mono-synth', kinds: ['synth'], title: '5. En mono : synthé dans Digital', settings: ['mode=Digital', 'time_sync=1/8.'], question: kMonoQuestion, items: [straight, ...wides], mono: true, matched: false },
+    { name: 'three', kinds: ['synth'], title: '6. Les trois réglages de Stereo, synthé dans Bucket', settings: ['mode=Bucket', 'time_sync=1/8.'],
+        items: [straight, ['wide', 'Wide, 11 ms', { settings: ['stereo=Wide'] }], ['ping-pong', 'Ping-pong', { settings: ['stereo=Ping-pong'] }]],
+        question: 'Reconnais-tu les trois ? Lequel garderais-tu dans un morceau ? Ping-pong est-il trop fort d’un côté ?' },
+    { name: 'width', kinds: ['vocal'], title: '7. Width sur Wide, voix dans Clean', settings: ['mode=Clean', 'time_sync=1/8.', 'stereo=Wide'],
+        items: [0, 100, 200].map((w) => [`width-${w}`, `Width ${w} %`, { settings: [`width=${w}`] }]),
+        question: 'Le plus large reste-t-il utilisable, ou l’écho se vide-t-il au centre ?' },
+    { name: 'phaser', kinds: ['synth', 'chords'], title: '8. Phaser dans la boucle : les deux voies ensemble, ou en sens opposé', settings: ['mode=Clean', 'time_sync=1/8.', 'motion_type=Phaser'],
+        items: [straight, ['wide', 'Wide, 11 ms, balayage opposé', { settings: ['stereo=Wide'] }]],
+        question: 'Le mouvement opposé apporte-t-il de l’espace, ou un malaise au casque ?' },
+].map((scene) => ({ matched: true, ...scene, points: kSteady }));
+
 const sets = {
+    stereo: {
+        title: 'Converse · CNVS-20, la stéréo sur tes sons',
+        intro: 'Huit groupes, à écouter dans l’ordre, au casque puis sur enceintes si tu peux. Les groupes 1 à 3 choisissent le décalage de Wide. Les groupes 4 et 5 sont en mono, avec un même gain pour tous les extraits : seul l’écho change de niveau. Les autres groupes sont à niveau égal.',
+        scenes: stereo,
+    },
     wild: {
         title: 'Converse · CNVS-15, l’emballement joué sur tes sons',
         intro: 'Des paires à l’aveugle, avec le même geste sur Feedback. Baisse le volume avant de commencer : certains extraits montent très fort. Dans une paire, le direct a le même niveau des deux côtés ; seul l’écho diffère, y compris en niveau.',
@@ -145,7 +171,12 @@ if (!set) {
     console.error(`unknown set "${setName}": ${Object.keys(sets).join(', ')}`);
     process.exit(1);
 }
+if (!before && set.scenes.some((s) => (s.items ?? kPair).some(([, , { old }]) => old))) {
+    console.error('set CONVERSE_BEFORE to the tools directory of an older build: see the top of this file');
+    process.exit(1);
+}
 
+const toMono = ([left, right]) => { const m = left.map((x, i) => 0.5 * (x + right[i])); return [m, m]; };
 const groups = await Promise.all(set.scenes.map((scene) => ({ items: kPair, ...scene, sample: pick(scene.kinds), beside: scene.with && pick(scene.with) }))
     .filter((s) => s.sample && (!s.with || s.beside)).map(async (s) => {
         const bpm = s.beside?.bpm ?? s.sample.bpm;
@@ -160,7 +191,7 @@ const groups = await Promise.all(set.scenes.map((scene) => ({ items: kPair, ...s
             await run('build/release/tools/converse-match', ['--target', '-20', '--ceiling', '-1', ...names.flatMap((what) => [raw(what), join(out, file(what))])]);
         } else {
             const beside = s.beside && lay(s.beside, kSeconds + kTail, bpm);
-            const rendered = names.map((what) => [what, readWav(raw(what)).map((c, k) => (beside ? c.map((x, n) => x + 0.7 * beside[k][n]) : c))]);
+            const rendered = names.map((what) => [what, (s.mono ? toMono(readWav(raw(what))) : readWav(raw(what))).map((c, k) => (beside ? c.map((x, n) => x + 0.7 * beside[k][n]) : c))]);
             // One gain for all: matched one by one, the rise that is judged here would be taken away.
             const gain = kPeak / Math.max(...rendered.map(([, c]) => peakOf(c)));
             for (const [what, c] of rendered) writeWav(join(out, file(what)), c.map((x) => x.map((v) => v * gain)));

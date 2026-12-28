@@ -10,6 +10,7 @@ namespace converse
 namespace
 {
 constexpr double kRampMs = 20.0;
+constexpr double kStereoFadeMs = 50.0;
 constexpr int kCoefficientPeriod = 16; // internal samples between two updates of a moving filter
 constexpr double kLagOfTime = 0.1; // Diffuse needs half of it at rest; its lag is slower than Time to come down
 constexpr double kDcCornerHz = 5.0;
@@ -93,6 +94,9 @@ void EchoLoop::prepare (double hostRate, double longestTimeMs)
         channel.postMotion.prepare (rate_);
         channel.dc.prepare (rate_, kDcCornerHz);
     }
+    stereoRamp_ = std::max (1, static_cast<int> (std::lround (kStereoFadeMs * rate_ / 1000.0)));
+    rightLine_.prepare (static_cast<int> (std::ceil (kLongestWideDelayMs * rate_ / 1000.0)));
+    setWideDelayMs (kWideDelayMs);
     const int headStart = channels_[0].converter.roundTripLatency() * factor_;
     headStart_ = headStart;
     motion_.prepare (rate_, 0.5 * headStart);
@@ -100,8 +104,17 @@ void EchoLoop::prepare (double hostRate, double longestTimeMs)
     worn_.prepare (rate_, 0.5 * headStart);
 }
 
+// A whole number of internal samples, so that the right channel loses no highs.
+void EchoLoop::setWideDelayMs (double ms) noexcept
+{
+    wideTap_ = ReadPoint::at (std::max (1.0, std::round (std::clamp (ms, 0.0, kLongestWideDelayMs) * rate_ / 1000.0)));
+}
+
 void EchoLoop::reset() noexcept
 {
+    rightLine_.reset();
+    cross_.reset (cross_.target());
+    late_.reset (late_.target());
     for (auto& channel : channels_)
     {
         channel.converter.reset();
@@ -139,6 +152,12 @@ void EchoLoop::set (const Settings& s) noexcept
     path_.setMode (s.mode);
     path_.setTimeMs (s.timeMs);
     path_.setWobble (s.wobble);
+    const bool wide = s.stereo == Stereo::Wide;
+    worn_.setWide (wide);
+    motion_.setWide (wide);
+    path_.setWide (wide);
+    late_.setTarget (wide ? 1.0 : 0.0, stereoRamp_);
+    cross_.setTarget (s.stereo == Stereo::PingPong ? 1.0 : 0.0, stereoRamp_);
     feedback_.setTarget (s.feedback, rampLength_);
     drive_.setTarget (s.drive, rampLength_);
     lowCut_.set (s.lowCutHz, rampLength_);
@@ -161,6 +180,8 @@ void EchoLoop::updateCoefficients() noexcept
 void EchoLoop::advanceControls() noexcept
 {
     feedback_.next();
+    cross_.next();
+    late_.next();
     const bool driveMoves = drive_.moving();
     drive_.next();
     bool moved = driveMoves;
@@ -196,8 +217,9 @@ double EchoLoop::Heads::read (const DelayLine& line) const noexcept
     return a + fade * (b - a);
 }
 
-float EchoLoop::pass (Channel& c, double x) noexcept
+float EchoLoop::pass (int channel, double x) noexcept
 {
+    auto& c = channels_[static_cast<std::size_t> (channel)];
     // A filter that is off is skipped and forgets its past.
     if (lowCut_.active())
         x = blend (x, c.lowCut, lowCutShape_, lowCut_.amount.value());
@@ -209,7 +231,7 @@ float EchoLoop::pass (Channel& c, double x) noexcept
         c.highCut.reset();
 
     if (mode_ != Mode::Clean)
-        x = c.worn.process (x, worn_);
+        x = c.worn.process (x, worn_, channel);
     else
         x = saturate (x, push_);
 
@@ -224,7 +246,7 @@ float EchoLoop::pass (Channel& c, double x) noexcept
         c.wearHigh.reset();
     }
 
-    x = c.loopMotion.process (x, motion_, MotionPlace::Loop);
+    x = c.loopMotion.process (x, motion_, MotionPlace::Loop, channel);
 
     const float y = softClip (static_cast<float> (c.dc.process (static_cast<float> (x))), kLineKnee, kLineCeiling);
     if (std::isfinite (y))
@@ -243,16 +265,47 @@ void EchoLoop::process (const float* in, float* out, int channels) noexcept
     {
         advanceControls();
         path_.advance();
-        const Heads output = aim (path_.now(), headStart_, 1.0, motion_.delay (MotionPlace::Loop) + motion_.delay (MotionPlace::Post));
-        const Heads loop = aim (path_.late(), worn_.lag(), kLagOfTime, motion_.delay (MotionPlace::Loop));
+        const auto& now = path_.now();
+        const auto& late = path_.late();
+        const auto aimOutput = [&] (const HeadPath::Position& p) { return aim (p, headStart_, 1.0, motion_.delay (MotionPlace::Loop) + motion_.delay (MotionPlace::Post)); };
+        const auto aimLoop = [&] (const HeadPath::Position& p) { return aim (p, worn_.lag(), kLagOfTime, motion_.delay (MotionPlace::Loop)); };
+        std::array<Heads, kChannels> output { aimOutput (now), {} }, loop { aimLoop (late), {} };
+        if (channels == 2)
+        {
+            output[1] = now.apart() ? aimOutput (now.right()) : output[0];
+            loop[1] = late.apart() ? aimLoop (late.right()) : loop[0];
+        }
+
+        std::array<double, kChannels> fed {}, heard {}, back {};
         for (int ch = 0; ch < channels; ++ch)
         {
-            auto& channel = channels_[static_cast<std::size_t> (ch)];
-            float& sample = inner[static_cast<std::size_t> (ch)][static_cast<std::size_t> (i)];
-            const double heard = channel.postMotion.process (output.read (channel.line), motion_, MotionPlace::Post);
-            const double back = feedback_.value() * loop.read (channel.line);
-            channel.line.write (pass (channel, static_cast<double> (sample) + back));
-            sample = static_cast<float> (heard);
+            const auto c = static_cast<std::size_t> (ch);
+            auto& channel = channels_[c];
+            fed[c] = static_cast<double> (inner[c][static_cast<std::size_t> (i)]);
+            heard[c] = channel.postMotion.process (output[c].read (channel.line), motion_, MotionPlace::Post, ch);
+            back[c] = feedback_.value() * loop[c].read (channel.line);
+        }
+        if (channels == 2)
+        {
+            if (const double cross = cross_.value(); cross > 0.0)
+            {
+                // The loop takes the mean of the two inputs, so that it wears a mono sound as it does in Straight. Only one
+                // side speaks at a time: twice as loud there, the mono sum keeps its level.
+                fed = { fed[0] + cross * 0.5 * (fed[1] - fed[0]), fed[1] - cross * fed[1] };
+                back = { back[0] + cross * (back[1] - back[0]), back[1] + cross * (back[0] - back[1]) };
+                for (double& x : heard)
+                    x *= 1.0 + cross;
+            }
+            const double later = late_.value() > 0.0 ? rightLine_.read (wideTap_) : 0.0;
+            rightLine_.write (static_cast<float> (heard[1]));
+            if (late_.value() > 0.0)
+                heard[1] += late_.value() * (later - heard[1]);
+        }
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            const auto c = static_cast<std::size_t> (ch);
+            channels_[c].line.write (pass (ch, fed[c] + back[c]));
+            inner[c][static_cast<std::size_t> (i)] = static_cast<float> (heard[c]);
         }
     }
 

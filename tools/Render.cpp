@@ -25,6 +25,7 @@ constexpr const char* kUsage =
     "  --rate HZ         sample rate of the render (default: the file's; anything else resamples the input)\n"
     "  --block N         block size in samples (default 128)\n"
     "  --tail SECONDS    silence added after the input, to hear the echo end (default 0)\n"
+    "  --wide-delay MS   how late the right channel is in Wide, up to 40 (default: the engine's own)\n"
     "  --repeats A,B,... keeps these repeats alone, one after the other, each as loud as the first one named.\n"
     "                    The input must be shorter than Time. Mix goes to 100 % and the tail follows by itself\n"
     "  --format F        float32 (default), pcm24, pcm16 or source\n"
@@ -141,6 +142,8 @@ int run (const std::vector<std::string>& args)
             settings.blockSize = static_cast<int> (number (arg, next()));
         else if (arg == "--tail")
             settings.tailSeconds = number (arg, next());
+        else if (arg == "--wide-delay")
+            settings.wideDelayMs = number (arg, next());
         else if (arg == "--repeats")
             repeats = repeatNumbers (next());
         else if (arg == "--format")

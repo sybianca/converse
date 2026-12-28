@@ -20,12 +20,14 @@ enum class Mode { Clean, Bucket, Tape, Digital, Diffuse };
 inline constexpr int kDiffuserStages = 4;
 
 // Shared by both channels: coefficients, clocks and draws. One step per internal sample.
+// In Wide the right channel gets a side of its own: other draws for the hiss and the losses, and the opposite Wobble.
 class WornShape
 {
 public:
     void prepare (double internalRate, double inputDelay) noexcept; // delay of the conversion, in internal samples
     void reset() noexcept;
     void set (Mode, double wear, double wobble, double timeMs) noexcept;
+    void setWide (bool) noexcept;
     void advance (double push, double feedback, bool refresh) noexcept; // `refresh`: time to follow the settings that move
 
     // Diffuse returns its sound late by the sum of its stages, on average. The loop head reads that much earlier,
@@ -37,6 +39,31 @@ private:
     void updateCoefficients() noexcept;
     void shapeTape (double wear) noexcept;
     void updateLengths (int glide) noexcept; // 0: at once
+
+    // What the two channels need not share.
+    struct Side
+    {
+        double noise = 0.0; // hiss of this sample
+        // Tape
+        double loss = 1.0;
+        // Digital
+        int sampleAt = 0;
+        double clockPhase = 0.0;
+        bool tick = false;
+        double edgeAge = 0.0;
+        std::array<double, ReadPoint::kPoints> sampleWeights {};
+        // Diffuse
+        std::array<ReadPoint, kDiffuserStages> taps;
+    };
+    const Side& side (int channel) const noexcept { return sides_[apart_ ? static_cast<std::size_t> (channel) : 0]; }
+    void splitClocks() noexcept;
+    void advanceSide (Side&, double way) noexcept; // `way` of Wobble: 1, or towards -1 on the right in Wide
+    double lossOf (const Clocked&, std::uint32_t streams) const noexcept;
+
+    std::array<Side, 2> sides_;
+    LinearRamp<double> spread_; // 0: the right channel does what the left one does, 1: fully on its own
+    bool apart_ = false;
+    Clocked rightBucketHiss_ { kRightStream + 1 }, rightTapeHiss_ { kRightStream + 2 }, rightLosses_ { kRightStream + 3 };
 
     Mode mode_ = Mode::Clean;
     double rate_ = 96000.0, inputDelay_ = 0.0;
@@ -55,7 +82,6 @@ private:
     FirstOrderCoefficients emphasis_, deemphasis_, tapeLow_;
     SecondOrderCoefficients tapeHigh_, tapeBump_;
     Clocked losses_ { 3 };
-    double loss_ = 1.0;
     // The filters take a little from every frequency, the best kept one included: this gives that much back, so that
     // their highest gain is exactly 1. By Wear, computed in prepare().
     static constexpr int kTapeRooms = 65;
@@ -83,13 +109,9 @@ private:
     ReadPoint bareTap_;   // the same for the bare steps of the clock, beside the smoothed ones
     ReadPoint gentleTap_; // how much later the steep filter speaks: the gentle one waits a part of it, or the two would cancel out
     double edges_ = 0.0; // share of the held signal that skips the output filter
-    int sampleAt_ = 0;
-    double clockPhase_ = 0.0, clockStep_ = 0.0;
+    double clockStep_ = 0.0;
     double quantum_ = 0.0; // steps of the companded converter
     double edgeStep_ = 0.0;
-    bool tick_ = false;
-    double edgeAge_ = 0.0;
-    std::array<double, ReadPoint::kPoints> sampleWeights_ {};
 
     // Diffuse
     FirstOrderCoefficients diffuseHigh_;
@@ -97,7 +119,6 @@ private:
     double turn_ = 0.0;
     LinearRamp<double> lag_;
     std::array<LinearRamp<double>, kDiffuserStages> lengths_;
-    std::array<ReadPoint, kDiffuserStages> taps_;
 };
 
 // One channel of it.
@@ -106,16 +127,16 @@ class WornChannel
 public:
     void prepare (double internalRate);
     void reset() noexcept;
-    double process (double x, const WornShape&) noexcept;
+    double process (double x, const WornShape&, int channel = 0) noexcept;
 
     static constexpr double kLongestStageMs = 40.0;
     static constexpr double kStageSwingMs = 1.5; // Wobble in Diffuse
 
 private:
-    double bucket (double x, const WornShape&) noexcept;
-    double tape (double x, const WornShape&) noexcept;
-    double digital (double x, const WornShape&) noexcept;
-    double diffuse (double x, const WornShape&) noexcept;
+    double bucket (double x, const WornShape&, const WornShape::Side&) noexcept;
+    double tape (double x, const WornShape&, const WornShape::Side&) noexcept;
+    double digital (double x, const WornShape&, const WornShape::Side&) noexcept;
+    double diffuse (double x, const WornShape&, const WornShape::Side&) noexcept;
     double withHiss (double x, double noise, const WornShape&) noexcept;
 
     double level_ = 0.0; // peak, held then falling

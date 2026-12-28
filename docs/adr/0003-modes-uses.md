@@ -49,7 +49,7 @@ L’étage de 40 ms de Diffuse demande Time à 1,3 s environ. En dessous, les é
 ## Ce qui manque encore
 
 - Changer de mode en cours de jeu est immédiat, sans fondu entre les chaînes : CNVS-22.
-- Les tirages sont les mêmes à gauche et à droite : Wide viendra avec CNVS-20.
+- Les tirages sont les mêmes à gauche et à droite, sauf en Wide depuis CNVS-20 : [ADR 0007](0007-stereo.md).
 
 ## Digital moins sourd
 

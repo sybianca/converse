@@ -26,6 +26,7 @@ struct RenderSettings
     double bpm = 0.0;                                  // 0: no tempo from the host, so 120
     int blockSize = 128;
     double tailSeconds = 0.0; // silence added after the input
+    double wideDelayMs = 0.0; // of the right channel in Wide; 0: the engine's own
 };
 
 // Reads "feedback=97", "time_sync=1/8." or "mode=Clean". Throws std::runtime_error with a readable message.

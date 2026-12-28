@@ -18,7 +18,7 @@ namespace converse
 
 // When Time moves, Clean and Diffuse crossfade between two still heads. The others move one head, which bends the
 // pitch: Bucket slides at once, Tape has inertia, Digital holds a speed, then takes another.
-// Wobble moves the heads too, each mode in its own way.
+// Wobble moves the heads too, each mode in its own way. In Wide it moves those of the right channel the opposite way.
 class HeadPath
 {
 public:
@@ -49,6 +49,10 @@ public:
     {
         double from = 0.0, to = 0.0; // delays in internal samples
         double fade = 1.0;           // 0: `from` alone, 1: `to` alone
+        double fromRight = 0.0, toRight = 0.0; // the same delays for the right channel
+
+        bool apart() const noexcept { return toRight != to || fromRight != from; }
+        Position right() const noexcept { return { fromRight, toRight, fade, fromRight, toRight }; }
     };
 
     void prepare (double internalRate, int lag) noexcept // the lag is that of both conversions
@@ -68,6 +72,7 @@ public:
         fadeLeft_ = stepLeft_ = 0;
         speed_ = eased_ = 0.0;
         drift_.reset (drift_.target());
+        spread_.reset (spread_.target());
         phase_ = 0.0;
         bucketPhase_ = -0.5 * lag_ * kBucketHz / rate_;
         for (auto* clock : { &wow_, &flutter_, &jitter_ })
@@ -81,6 +86,7 @@ public:
     void setTimeMs (double ms) noexcept { wanted_ = std::round (ms * rate_ / 1000.0); }
     void setMode (Mode mode) noexcept { wantedMode_ = mode; }
     void setWobble (double amount) noexcept { drift_.setTarget (amount, driftRamp_); }
+    void setWide (bool wide) noexcept { spread_.setTarget (wide ? 1.0 : 0.0, driftRamp_); }
 
     void advance() noexcept
     {
@@ -100,6 +106,7 @@ public:
         if (slides (toMode_))
             slide();
         drift_.next();
+        spread_.next();
         phase_ += kDriftHz / rate_;
         if (phase_ >= 1.0)
             phase_ -= 1.0;
@@ -207,14 +214,22 @@ private:
 
     Position compute() const noexcept
     {
-        const auto place = [&] (double time, Mode mode)
+        const double depth = drift_.value(), spread = spread_.value(), other = (1.0 - 2.0 * spread) * depth;
+        const auto place = [&] (double time, Mode mode) -> std::array<double, 2> // of each channel
         {
-            const double depth = drift_.value();
             const double most = longestSwingMs (mode) * rate_ / 1000.0;
-            return depth == 0.0 || most == 0.0 ? time : time + depth * swing (mode) * std::min (most, kDriftOfTime * time);
+            if (depth == 0.0 || most == 0.0)
+                return { time, time };
+            const double now = swing (mode), reach = std::min (most, kDriftOfTime * time);
+            const double left = time + depth * now * reach;
+            return { left, spread == 0.0 ? left : time + other * now * reach };
         };
+        const auto to = place (to_, toMode_);
+        if (fadeLeft_ == 0)
+            return { to[0], to[0], 1.0, to[1], to[1] }; // `from` is not heard
         const double x = 1.0 - static_cast<double> (fadeLeft_) / fadeLength_;
-        return { place (from_, fromMode_), place (to_, toMode_), x * x * (3.0 - 2.0 * x) };
+        const auto from = place (from_, fromMode_);
+        return { from[0], to[0], x * x * (3.0 - 2.0 * x), from[1], to[1] };
     }
 
     double rate_ = 96000.0;
@@ -227,6 +242,7 @@ private:
     double phase_ = 0.0, bucketPhase_ = 0.0; // turns
     Clocked wow_ { 8 }, flutter_ { 9 }, jitter_ { 10 };
     LinearRamp<double> drift_;
+    LinearRamp<double> spread_; // 0: both channels move together, 1: opposite ways
     std::array<Position, kLongestLag + 1> past_ {};
     int write_ = 0;
 };

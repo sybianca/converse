@@ -44,7 +44,10 @@ Moteur sans JUCE et rendu hors ligne. Aucun travail d’interface avant la fin d
 
 ## J2. Moteur complet
 
-- [ ] **CNVS-20 Stéréo.** Straight, Wide, Ping-pong, Width. *Fin : R15 et écoute en mono. Choisir le décalage de Wide.*
+- [ ] **CNVS-20 Stéréo.** Straight, Wide, Ping-pong, Width. *Fin : R15 et écoute en mono. Choisir le décalage de Wide.* Détails dans l’[ADR 0007](adr/0007-stereo.md).
+  - Moteur et tests faits. Straight identique au bit près. R15 tenu par Width et Ping-pong, R04, R07, R20, R21 et la stabilité revérifiés en Wide et en Ping-pong.
+  - **Reste ouvert : R15 n’est pas tenu en Wide**, à aucun décalage de 1 à 30 ms (jusqu’à 5,8 LU de perte pour 3). Décision de l’utilisateur attendue.
+  - **Reste ouvert : écoute**, en stéréo puis en mono (`tools/render-samples.mjs stereo`).
 - [ ] **CNVS-21 Ducking.** Reprise de `Ducker.h`. *Fin : R16 à R19. Écoute du dialogue en Input sur phrases à 120, 90, 60 et 40 BPM, Release de 150 à 3 000 ms.*
 - [ ] **CNVS-22 Transitions.** Modes, Motion, Loop et Post, Stereo. *Fin : R08 sur tous les réglages, R10.*
 - [ ] **CNVS-23 Tempo.** *Fin : règles de SPEC à 40, 120, 400 BPM, sans tempo, tempo perdu en lecture.*

@@ -8,6 +8,9 @@
 namespace converse
 {
 
+// Added to a stream for the right channel, when Wide gives it draws of its own.
+inline constexpr std::uint32_t kRightStream = 32;
+
 // One draw in [-1, 1) for each index of each stream.
 inline double draw (std::uint32_t stream, std::int64_t index) noexcept
 {
@@ -36,6 +39,14 @@ public:
             --index_;
         }
         phase_ = turns;
+        load();
+    }
+
+    // The same instant as another clock, with the draws of this one.
+    void follow (const Clocked& other) noexcept
+    {
+        index_ = other.index_;
+        phase_ = other.phase_;
         load();
     }
 

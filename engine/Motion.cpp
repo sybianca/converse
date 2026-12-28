@@ -37,6 +37,7 @@ void MotionShape::prepare (double internalRate, double inputDelay) noexcept
     ramp_ = samplesOf (kRampMs, rate_);
     fade_ = samplesOf (kFadeMs, rate_);
     offsetRamp_ = samplesOf (kOffsetRampMs, rate_);
+    spreadRamp_ = samplesOf (kSpreadMs, rate_);
     shiftLow_ = SecondOrderCoefficients::highPass (kShiftLowHz, rate_);
     pitchLow_ = SecondOrderCoefficients::highPass (kPitchLowHz, rate_);
     floorLow_ = SecondOrderCoefficients::lowPass (kFloorHz, rate_);
@@ -72,12 +73,41 @@ void MotionShape::reset() noexcept
     phase_ = -inputDelay_ * settings_.rateHz / rate_;
     shiftPhase_ = 0.0;
     wasUsed_ = false;
-    half_ = nextHalf_ = wantedHalf();
-    step_ = half_ - std::fmod (inputDelay_, half_);
-    rising_ = 0;
-    startGrain (0);
-    startGrain (1);
-    grains_[1].delay += grains_[1].slope * half_; // already one half older
+    spread_.reset (spread_.target());
+    apart_ = spread_.value() > 0.0;
+    shiftApart_ = 0.0;
+    resetGrains (sides_[0], 0.0);
+    resetGrains (sides_[1], apart_ ? 0.5 : 0.0);
+}
+
+// `late`: as a share of half a grain.
+void MotionShape::resetGrains (Side& s, double late) noexcept
+{
+    s.half = s.nextHalf = wantedHalf();
+    s.step = s.half - std::fmod (inputDelay_ + late * s.half, s.half);
+    s.rising = 0;
+    s.skips = false;
+    startGrain (s, 0);
+    startGrain (s, 1);
+    s.grains[1].delay += s.grains[1].slope * s.half; // already one half older
+}
+
+// The right channel leaves the left one, or comes back to it, without a jump: the sweep and the carrier of Shift slide,
+// and the grains move by a quarter of a grain, once, at the start of one of them.
+void MotionShape::setWide (bool wide) noexcept
+{
+    const double target = wide ? 1.0 : 0.0;
+    if (target == spread_.target())
+        return;
+    if (! apart_)
+    {
+        sides_[1] = sides_[0];
+        shiftApart_ = 0.0;
+        apart_ = true;
+    }
+    sides_[1].skips = ! sides_[1].skips; // twice: back where it was
+    shiftApart_ -= std::round (shiftApart_); // whole turns make no difference, and would take time to undo
+    spread_.setTarget (target, spreadRamp_);
 }
 
 void MotionShape::set (const MotionSettings& s) noexcept
@@ -137,48 +167,76 @@ double MotionShape::pitchDelay() const noexcept
 }
 
 // A grain starts silent: the pitch and the length may change here, and nowhere else.
-void MotionShape::startGrain (int which) noexcept
+void MotionShape::startGrain (Side& s, int which) noexcept
 {
     const double ratio = std::exp2 (settings_.semitones / 12.0);
-    auto& grain = grains_[static_cast<std::size_t> (which)];
+    auto& grain = s.grains[static_cast<std::size_t> (which)];
     grain.slope = 1.0 - ratio;
-    grain.delay = kPitchBase + std::max (0.0, ratio - 1.0) * (half_ + nextHalf_) + grain.slope * step_; // it began between two samples
+    grain.delay = kPitchBase + std::max (0.0, ratio - 1.0) * (s.half + s.nextHalf) + grain.slope * s.step; // it began between two samples
 }
 
-void MotionShape::advancePitch() noexcept
+void MotionShape::advancePitch (Side& s) noexcept
 {
-    if (step_ >= half_)
+    if (s.step >= s.half)
     {
-        step_ -= half_;
-        rising_ = 1 - rising_;
-        half_ = nextHalf_; // known one half ahead, so that a head always ends its travel in time
-        nextHalf_ = wantedHalf();
-        startGrain (rising_);
+        s.step -= s.half;
+        s.rising = 1 - s.rising;
+        s.half = s.nextHalf; // known one half ahead, so that a head always ends its travel in time
+        s.nextHalf = wantedHalf();
+        if (s.skips)
+        {
+            s.nextHalf *= 0.5;
+            s.skips = false;
+        }
+        startGrain (s, s.rising);
     }
-    const double x = step_ / half_;
-    risingWeight_ = x * x * (3.0 - 2.0 * x);
-    for (std::size_t i = 0; i < grains_.size(); ++i)
+    const double x = s.step / s.half;
+    s.risingWeight = x * x * (3.0 - 2.0 * x);
+    for (std::size_t i = 0; i < s.grains.size(); ++i)
     {
-        grainHeads_[i] = ReadPoint::at (std::max<double> (kPitchBase, grains_[i].delay));
-        grains_[i].delay += grains_[i].slope;
+        s.grainHeads[i] = ReadPoint::at (std::max<double> (kPitchBase, s.grains[i].delay));
+        s.grains[i].delay += s.grains[i].slope;
     }
-    step_ += 1.0;
+    s.step += 1.0;
+}
+
+void MotionShape::aimSweep (Side& s, double swing, bool jump, int samples) noexcept
+{
+    const double phaserHz = kPhaserHz * std::exp2 (kPhaserOctaves * phaserDepth_.value() * swing);
+    const double g = std::tan (std::numbers::pi * phaserHz / rate_);
+    s.phaserPole.aim ((g - 1.0) / (g + 1.0), jump, samples);
+
+    const double filterHz = std::min ({ std::exp2 (filterOctave_.value() + kFilterOctaves * swing), kTopHz, 0.45 * rate_ });
+    s.filterG.aim (std::tan (std::numbers::pi * filterHz / rate_), jump, samples);
+}
+
+void MotionShape::shapeFilter (Side& s) noexcept
+{
+    const double g = s.filterG.value, k = filterK_.value;
+    s.filter.g = g;
+    s.filter.k = k;
+    s.filter.scale = 1.0 / (1.0 + g * (g + k));
+    s.filter.low = filterMix_[0].value() * filterPeak_.value + filterMix_[2].value();
+    s.filter.band = filterMix_[1].value() * k;
+    s.filter.high = filterMix_[2].value();
+}
+
+void MotionShape::turnShift (Side& s, double turns) noexcept
+{
+    s.shiftCos = std::cos (kTurn * turns);
+    s.shiftSin = std::sin (kTurn * turns);
 }
 
 void MotionShape::aimCoefficients (bool jump, int samples) noexcept
 {
     const double ahead = jump ? 0.0 : samples * settings_.rateHz / rate_;
     const double swing = std::sin (kTurn * (phase_ + ahead));
-    const double highest = 0.45 * rate_;
-
-    const double phaserHz = kPhaserHz * std::exp2 (kPhaserOctaves * phaserDepth_.value() * swing);
-    const double g = std::tan (std::numbers::pi * phaserHz / rate_);
-    phaserPole_.aim ((g - 1.0) / (g + 1.0), jump, samples);
+    aimSweep (sides_[0], swing, jump, samples);
+    if (apart_)
+        aimSweep (sides_[1], (1.0 - 2.0 * spread_.value()) * swing, jump, samples);
     phaserSharpness_.aim (phaserSharp_.value(), jump, samples);
 
     const double q = std::exp2 (filterSharp_.value());
-    const double filterHz = std::min ({ std::exp2 (filterOctave_.value() + kFilterOctaves * swing), kTopHz, highest });
-    filterG_.aim (std::tan (std::numbers::pi * filterHz / rate_), jump, samples);
     filterK_.aim (1.0 / q, jump, samples);
     filterPeak_.aim (1.0 / peakOf (q), jump, samples);
 
@@ -204,11 +262,21 @@ void MotionShape::advance (double feedback, bool refresh, int refreshPeriod) noe
 
     phase_ += settings_.rateHz / rate_;
     phase_ -= std::floor (phase_);
+    if (apart_)
+    {
+        spread_.next();
+        apart_ = spread_.value() > 0.0 || spread_.target() > 0.0;
+    }
     const bool used = ! (idle (MotionPlace::Loop) && idle (MotionPlace::Post));
     if (used)
     {
-        for (auto* glide : { &phaserPole_, &phaserSharpness_, &filterG_, &filterK_, &filterPeak_ })
+        for (auto* glide : { &sides_[0].phaserPole, &phaserSharpness_, &sides_[0].filterG, &filterK_, &filterPeak_ })
             glide->next();
+        if (apart_)
+        {
+            sides_[1].phaserPole.next();
+            sides_[1].filterG.next();
+        }
         if (refresh || ! wasUsed_)
             aimCoefficients (! wasUsed_, refreshPeriod);
     }
@@ -216,24 +284,33 @@ void MotionShape::advance (double feedback, bool refresh, int refreshPeriod) noe
 
     if (uses (MotionEffect::Filter))
     {
-        const double g = filterG_.value, k = filterK_.value;
-        filter_.g = g;
-        filter_.k = k;
-        filter_.scale = 1.0 / (1.0 + g * (g + k));
-        filter_.low = filterMix_[0].value() * filterPeak_.value + filterMix_[2].value();
-        filter_.band = filterMix_[1].value() * k;
-        filter_.high = filterMix_[2].value();
+        shapeFilter (sides_[0]);
+        if (apart_)
+            shapeFilter (sides_[1]);
     }
     if (uses (MotionEffect::Shift))
     {
-        shiftPhase_ += shiftHz_.value() * (1.0 + shiftDepth_.value() * std::sin (kTurn * phase_)) / rate_;
+        const double sweep = std::sin (kTurn * phase_);
+        shiftPhase_ += shiftHz_.value() * (1.0 + shiftDepth_.value() * sweep) / rate_;
         shiftPhase_ -= std::floor (shiftPhase_);
-        shiftCos_ = std::cos (kTurn * shiftPhase_);
-        shiftSin_ = std::sin (kTurn * shiftPhase_);
+        turnShift (sides_[0], shiftPhase_);
+        if (apart_)
+        {
+            shiftApart_ -= 2.0 * shiftHz_.value() * shiftDepth_.value() * sweep / rate_;
+            if (shiftApart_ != 0.0)
+                turnShift (sides_[1], shiftPhase_ + spread_.value() * shiftApart_);
+            else
+            {
+                sides_[1].shiftCos = sides_[0].shiftCos;
+                sides_[1].shiftSin = sides_[0].shiftSin;
+            }
+        }
     }
     if (uses (MotionEffect::Pitch))
     {
-        advancePitch();
+        advancePitch (sides_[0]);
+        if (apart_)
+            advancePitch (sides_[1]);
         floor_ = std::clamp ((feedback - kFloorFrom) / (kFloorTo - kFloorFrom), 0.0, 1.0)
                * std::clamp ((semitones_.value() - kNoFloorSemitones) / (kFullFloorSemitones - kNoFloorSemitones), 0.0, 1.0);
         still_ = ReadPoint::at (std::max<double> (kPitchBase, delay (MotionPlace::Loop)));
@@ -266,7 +343,7 @@ void MotionChannel::reset() noexcept
     memory_.reset();
 }
 
-double MotionChannel::process (double x, const MotionShape& s, MotionPlace place) noexcept
+double MotionChannel::process (double x, const MotionShape& s, MotionPlace place, int channel) noexcept
 {
     if (s.idle (place))
     {
@@ -275,24 +352,25 @@ double MotionChannel::process (double x, const MotionShape& s, MotionPlace place
         return x;
     }
     used_ = true;
+    const auto& side = s.side (channel);
     // One at a time, two during a crossfade. Between the sound and an effect of gain 1 at most, the gain stays 1 at most.
     const auto through = [&] (MotionEffect e, auto&& effect)
     {
         if (s.running (place, e))
             x += s.amount (place, e) * (effect (x) - x);
     };
-    through (MotionEffect::Phaser, [&] (double v) { return phaser (v, s); });
-    through (MotionEffect::Filter, [&] (double v) { return filter_.process (v, s.filter_); });
-    through (MotionEffect::Shift, [&] (double v) { return shift (v, s); });
-    through (MotionEffect::Pitch, [&] (double v) { return pitch (v, s, place); });
+    through (MotionEffect::Phaser, [&] (double v) { return phaser (v, s, side); });
+    through (MotionEffect::Filter, [&] (double v) { return filter_.process (v, side.filter); });
+    through (MotionEffect::Shift, [&] (double v) { return shift (v, s, side); });
+    through (MotionEffect::Pitch, [&] (double v) { return pitch (v, s, side, place); });
     return x;
 }
 
 // Six all-passes in a row, A, and (1 + q) / 2 * (1 + A) / (1 + q A). It peaks at exactly 1, where A is 1, and is 0 where
 // A is -1. More q only makes the notches narrower. One stage: y = c x + s, s' = x - c y, solved around the feedback.
-double MotionChannel::phaser (double x, const MotionShape& s) noexcept
+double MotionChannel::phaser (double x, const MotionShape& s, const MotionShape::Side& side) noexcept
 {
-    const double c = s.phaserPole_.value, q = s.phaserSharpness_.value;
+    const double c = side.phaserPole.value, q = s.phaserSharpness_.value;
     double gain = 1.0, rest = 0.0;
     for (const double state : phaser_)
     {
@@ -310,7 +388,7 @@ double MotionChannel::phaser (double x, const MotionShape& s) noexcept
     return 0.5 * (1.0 + q) * (u + y);
 }
 
-double MotionChannel::shift (double x, const MotionShape& s) noexcept
+double MotionChannel::shift (double x, const MotionShape& s, const MotionShape::Side& side) noexcept
 {
     x = shiftTop_.process (shiftLow_.process (x, s.shiftLow_), s.top_);
     std::array<double, 2> chain { x, x };
@@ -322,17 +400,17 @@ double MotionChannel::shift (double x, const MotionShape& s) noexcept
         shift_[i] = v - c * out;
         v = out;
     }
-    return chain[0] * s.shiftCos_ + chain[1] * s.shiftSin_;
+    return chain[0] * side.shiftCos + chain[1] * side.shiftSin;
 }
 
-double MotionChannel::pitch (double x, const MotionShape& s, MotionPlace place) noexcept
+double MotionChannel::pitch (double x, const MotionShape& s, const MotionShape::Side& side, MotionPlace place) noexcept
 {
     if (place == MotionPlace::Loop)
         x = pitchLow_.process (x, s.pitchLow_);
     memory_.write (static_cast<float> (pitchTop_.process (x, s.top_)));
-    const auto rising = static_cast<std::size_t> (s.rising_);
-    const double a = memory_.read (s.grainHeads_[rising]), b = memory_.read (s.grainHeads_[1 - rising]);
-    const double moved = b + s.risingWeight_ * (a - b);
+    const auto rising = static_cast<std::size_t> (side.rising);
+    const double a = memory_.read (side.grainHeads[rising]), b = memory_.read (side.grainHeads[1 - rising]);
+    const double moved = b + side.risingWeight * (a - b);
     if (place == MotionPlace::Post)
         return moved;
     const double high = floorHigh_.process (moved, s.floorHigh_);

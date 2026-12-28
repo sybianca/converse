@@ -36,6 +36,7 @@ struct MotionSettings
 };
 
 // Shared by both channels and both places: movement, coefficients and heads. One step per internal sample.
+// In Wide the right channel gets a side of its own: the opposite sweep, and grains that start halfway between.
 class MotionShape
 {
 public:
@@ -57,12 +58,14 @@ public:
     // of leaving the audible range within a few passes. Linear gains between which the floor comes in.
     static constexpr double kFloorHz = 150.0, kFloorFrom = 1.0, kFloorTo = 1.02;
     static constexpr double kNoFloorSemitones = -5.0, kFullFloorSemitones = -7.0; // a small fall does without
+    static constexpr double kSpreadMs = 1000.0;    // the right channel leaves the left one in Wide, or comes back to it
     static constexpr double kOffsetRampMs = 500.0; // the heads make up for the delay of Pitch: faster would bend the echo
     static constexpr double kLongestGrainMs = 120.0, kHighestSemitones = 13.0;
 
     void prepare (double internalRate, double inputDelay) noexcept; // delay of the conversion, in internal samples
     void reset() noexcept;
     void set (const MotionSettings&) noexcept;
+    void setWide (bool) noexcept;
     void advance (double feedback, bool refresh, int refreshPeriod) noexcept;
 
     bool running (MotionPlace, MotionEffect) const noexcept; // heard, or getting ready to be
@@ -99,12 +102,31 @@ private:
         double delay = 0.0, slope = 0.0;
     };
 
+    // What the two channels need not share.
+    struct Side
+    {
+        Glide phaserPole, filterG;
+        SecondOrderCoefficients filter;
+        double shiftCos = 1.0, shiftSin = 0.0;
+        std::array<Grain, 2> grains;
+        std::array<ReadPoint, 2> grainHeads;
+        double half = 1.0, nextHalf = 1.0, step = 0.0; // samples, never rounded: the same grains at every rate
+        int rising = 0;
+        double risingWeight = 1.0;
+        bool skips = false; // one half of a grain lasts half as long: moves all the next ones by a quarter of a grain
+    };
+    const Side& side (int channel) const noexcept { return sides_[apart_ ? static_cast<std::size_t> (channel) : 0]; }
+
     bool uses (MotionEffect) const noexcept;
     void aimCoefficients (bool jump, int samples) noexcept;
-    void startGrain (int which) noexcept;
+    void aimSweep (Side&, double swing, bool jump, int samples) noexcept;
+    void shapeFilter (Side&) noexcept;
+    void turnShift (Side&, double turns) noexcept;
+    void resetGrains (Side&, double late) noexcept;
+    void startGrain (Side&, int which) noexcept;
     double wantedHalf() const noexcept;
     double pitchDelay() const noexcept;
-    void advancePitch() noexcept;
+    void advancePitch (Side&) noexcept;
 
     double rate_ = 96000.0, inputDelay_ = 0.0;
     int ramp_ = 1, fade_ = 1, offsetRamp_ = 1;
@@ -117,21 +139,19 @@ private:
     LinearRamp<double> phaserDepth_, phaserSharp_, filterOctave_, filterSharp_, shiftHz_, shiftDepth_, topOctave_, semitones_;
     std::array<LinearRamp<double>, 3> filterMix_;
 
-    Glide phaserPole_, phaserSharpness_;        // of one stage, and how much of the six is taken off the input
-    Glide filterG_, filterK_, filterPeak_;
-    SecondOrderCoefficients filter_;
-    double shiftCos_ = 1.0, shiftSin_ = 0.0;
+    std::array<Side, 2> sides_;
+    LinearRamp<double> spread_; // 0: the right channel does what the left one does, 1: fully on its own
+    int spreadRamp_ = 1;
+    bool apart_ = false;
+    double shiftApart_ = 0.0; // turns between the two carriers of Shift
+
+    Glide phaserSharpness_; // how much of the six stages is taken off the input
+    Glide filterK_, filterPeak_;
     std::array<double, kShiftPoles> shiftPoles_ {};
     TopCut::Coefficients top_;
     SecondOrderCoefficients shiftLow_, pitchLow_, floorLow_, floorHigh_;
     double floor_ = 0.0;
     ReadPoint still_;
-
-    std::array<Grain, 2> grains_;
-    std::array<ReadPoint, 2> grainHeads_;
-    double half_ = 1.0, nextHalf_ = 1.0, step_ = 0.0; // samples, never rounded: the same grains at every rate
-    int rising_ = 0;
-    double risingWeight_ = 1.0;
 };
 
 // The memory of one channel at one place.
@@ -141,12 +161,12 @@ public:
     void prepare (double internalRate);
     void reset() noexcept;       // the memory of Pitch included
     void clear() noexcept;       // the filters alone
-    double process (double x, const MotionShape&, MotionPlace) noexcept;
+    double process (double x, const MotionShape&, MotionPlace, int channel = 0) noexcept;
 
 private:
-    double phaser (double x, const MotionShape&) noexcept;
-    double shift (double x, const MotionShape&) noexcept;
-    double pitch (double x, const MotionShape&, MotionPlace) noexcept;
+    double phaser (double x, const MotionShape&, const MotionShape::Side&) noexcept;
+    double shift (double x, const MotionShape&, const MotionShape::Side&) noexcept;
+    double pitch (double x, const MotionShape&, const MotionShape::Side&, MotionPlace) noexcept;
 
     std::array<double, kPhaserStages> phaser_ {};
     SecondOrderFilter filter_, shiftLow_, pitchLow_, floorLow_, floorHigh_;

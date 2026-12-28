@@ -26,6 +26,9 @@ target_link_libraries(converse-match PRIVATE converse_loudness converse_wav)
 add_executable(converse-interp-bench InterpolationBench.cpp)
 target_include_directories(converse-interp-bench PRIVATE ${CMAKE_SOURCE_DIR}/engine)
 
-foreach(tool converse-render converse-sources converse-match converse-interp-bench)
+add_executable(converse-load LoadBench.cpp)
+target_link_libraries(converse-load PRIVATE converse_engine converse_sources)
+
+foreach(tool converse-load converse-render converse-sources converse-match converse-interp-bench)
   converse_enable_warnings(${tool})
 endforeach()

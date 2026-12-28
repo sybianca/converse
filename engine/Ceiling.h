@@ -38,9 +38,15 @@ class DcBlocker
 public:
     void prepare (double sampleRate, double cornerHz) noexcept
     {
+        setCorner (sampleRate, cornerHz);
+        reset();
+    }
+
+    // The state stays: a small move of the corner makes no jump.
+    void setCorner (double sampleRate, double cornerHz) noexcept
+    {
         pole_ = std::exp (-2.0 * std::numbers::pi * cornerHz / sampleRate);
         unityScale_ = 0.5 * (1.0 + pole_);
-        reset();
     }
 
     void reset() noexcept { input_ = output_ = 0.0; }

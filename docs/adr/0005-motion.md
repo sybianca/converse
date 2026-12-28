@@ -39,5 +39,5 @@ En gras, hors du seuil. **Condition de mesure acceptée par l’utilisateur le 2
 ## Ce qui manque encore
 
 - Changer d’effet ou de place en cours de jeu se fait par un fondu de 50 ms, non jugé par R08 : CNVS-22.
-- Les deux voies bougent ensemble. Wide viendra avec CNVS-20.
+- Les deux voies bougent ensemble, sauf en Wide depuis CNVS-20 : [ADR 0007](0007-stereo.md).
 - **Charge.** 4,4 % d’un cœur au pire (Tape et Shift, 192 kHz), pour 5 % permis par R24, sans changement de mode. Pendant un changement de mode, deux chaînes tourneront : à alléger en CNVS-22 ou 24.

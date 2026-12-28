@@ -170,11 +170,28 @@ void WornShape::reset() noexcept
     tapeHiss_.restart (start (kTapeHissHz));
     losses_.restart (start (kTapeLossSlotHz));
     jitter_.restart (start (kJitterHz));
-    clockPhase_ = start (between (kClockFromHz, kClockToHz, wear_.value()) * (1.0 + kJitterOfClock * wobble_.value() * jitter_.held()));
+    spread_.reset (spread_.target());
+    apart_ = spread_.value() > 0.0;
+    for (std::size_t i = 0; i < sides_.size(); ++i)
+    {
+        const double way = i == 0 ? 1.0 : 1.0 - 2.0 * spread_.value();
+        sides_[i] = {};
+        sides_[i].clockPhase = start (between (kClockFromHz, kClockToHz, wear_.value()) * (1.0 + kJitterOfClock * (way * wobble_.value()) * jitter_.held()));
+    }
+    splitClocks();
     turn_ = 0.0;
-    loss_ = 1.0;
-    tick_ = false;
 }
+
+void WornShape::splitClocks() noexcept
+{
+    rightBucketHiss_.follow (bucketHiss_);
+    rightTapeHiss_.follow (tapeHiss_);
+    rightLosses_.follow (losses_);
+}
+
+// The right channel leaves the left one, or comes back to it, over a second: Wobble moves heads, and faster would bend
+// the pitch.
+void WornShape::setWide (bool wide) noexcept { spread_.setTarget (wide ? 1.0 : 0.0, glideLength_); }
 
 void WornShape::set (Mode mode, double wear, double wobble, double timeMs) noexcept
 {
@@ -299,48 +316,85 @@ void WornShape::advance (double push, double feedback, bool refresh) noexcept
         length.next();
     lag_.next();
 
-    if (mode_ == Mode::Tape)
+    auto& left = sides_[0];
+    if (mode_ == Mode::Bucket)
+        left.noise = bucketHiss_.linear();
+    else if (mode_ == Mode::Tape)
     {
-        const double wear = wear_.value();
-        const auto slot = losses_.index();
-        const double odds = 0.5 + 0.5 * losses_.held();
-        const double there = std::clamp ((kTapeLossOdds * wear - odds) / kTapeLossEase, 0.0, 1.0);
-        loss_ = 1.0;
-        if (there > 0.0)
-        {
-            const double widthMs = kTapeLossShortestMs + (kTapeLossLongestMs - kTapeLossShortestMs) * (0.5 + 0.5 * draw (kLossWidth, slot));
-            const double width = widthMs * kTapeLossSlotHz / 1000.0;
-            const double u = (losses_.phase() - (1.0 - width) * (0.5 + 0.5 * draw (kLossWhen, slot))) / width;
-            if (u > 0.0 && u < 1.0)
-                loss_ = 1.0 - kTapeLossDepth * wear * there * (0.75 + 0.25 * draw (kLossDepth, slot)) * 0.5 * (1.0 - std::cos (2.0 * std::numbers::pi * u));
-        }
+        left.noise = tapeHiss_.linear();
+        left.loss = lossOf (losses_, 0);
     }
-    else if (mode_ == Mode::Digital)
+    advanceSide (left, 1.0);
+
+    if (! apart_ && spread_.target() > 0.0)
     {
-        const double step = clockStep_ * (1.0 + kJitterOfClock * wobble_.value() * jitter_.held());
-        clockPhase_ += step;
-        tick_ = clockPhase_ >= 1.0;
-        if (tick_)
+        apart_ = true;
+        splitClocks();
+        sides_[1] = left;
+    }
+    if (! apart_)
+        return;
+    const double spread = spread_.next();
+    apart_ = spread > 0.0 || spread_.target() > 0.0;
+    rightBucketHiss_.advance (kBucketHissHz / rate_);
+    rightTapeHiss_.advance (kTapeHissHz / rate_);
+    rightLosses_.advance (kTapeLossSlotHz / rate_);
+    auto& right = sides_[1];
+    if (mode_ == Mode::Bucket)
+        right.noise = left.noise + spread * (rightBucketHiss_.linear() - left.noise);
+    else if (mode_ == Mode::Tape)
+    {
+        right.noise = left.noise + spread * (rightTapeHiss_.linear() - left.noise);
+        right.loss = left.loss + spread * (lossOf (rightLosses_, kRightStream) - left.loss);
+    }
+    advanceSide (right, 1.0 - 2.0 * spread);
+}
+
+double WornShape::lossOf (const Clocked& losses, std::uint32_t streams) const noexcept
+{
+    const double wear = wear_.value();
+    const auto slot = losses.index();
+    const double odds = 0.5 + 0.5 * losses.held();
+    const double there = std::clamp ((kTapeLossOdds * wear - odds) / kTapeLossEase, 0.0, 1.0);
+    if (there > 0.0)
+    {
+        const double widthMs = kTapeLossShortestMs + (kTapeLossLongestMs - kTapeLossShortestMs) * (0.5 + 0.5 * draw (streams + kLossWidth, slot));
+        const double width = widthMs * kTapeLossSlotHz / 1000.0;
+        const double u = (losses.phase() - (1.0 - width) * (0.5 + 0.5 * draw (streams + kLossWhen, slot))) / width;
+        if (u > 0.0 && u < 1.0)
+            return 1.0 - kTapeLossDepth * wear * there * (0.75 + 0.25 * draw (streams + kLossDepth, slot)) * 0.5 * (1.0 - std::cos (2.0 * std::numbers::pi * u));
+    }
+    return 1.0;
+}
+
+void WornShape::advanceSide (Side& side, double way) noexcept
+{
+    if (mode_ == Mode::Digital)
+    {
+        const double step = clockStep_ * (1.0 + kJitterOfClock * (way * wobble_.value()) * jitter_.held());
+        side.clockPhase += step;
+        side.tick = side.clockPhase >= 1.0;
+        if (side.tick)
         {
-            clockPhase_ -= 1.0;
-            const double ago = std::min (clockPhase_ / step, 1.0 - 1e-12); // the tick fell between two samples
+            side.clockPhase -= 1.0;
+            const double ago = std::min (side.clockPhase / step, 1.0 - 1e-12); // the tick fell between two samples
             const double delay = ago + kSampleDelayS * rate_;
             const double whole = std::floor (delay);
-            sampleAt_ = static_cast<int> (whole) - (ReadPoint::kPoints / 2 - 1);
-            lagrangeWeights<ReadPoint::kPoints> (delay - whole, sampleWeights_);
-            edgeAge_ = ago * edgeStep_;
+            side.sampleAt = static_cast<int> (whole) - (ReadPoint::kPoints / 2 - 1);
+            lagrangeWeights<ReadPoint::kPoints> (delay - whole, side.sampleWeights);
+            side.edgeAge = ago * edgeStep_;
         }
     }
     else if (mode_ == Mode::Diffuse && keep_ < 1.0)
     {
-        for (std::size_t i = 0; i < taps_.size(); ++i)
+        for (std::size_t i = 0; i < side.taps.size(); ++i)
         {
             const double length = lengths_[i].value();
             double swing = 0.0;
             if (wobble_.value() > 0.0)
-                swing = wobble_.value() * std::min (samplesIn (WornChannel::kStageSwingMs, rate_), kSwingOfStage * length)
+                swing = way * wobble_.value() * std::min (samplesIn (WornChannel::kStageSwingMs, rate_), kSwingOfStage * length)
                         * std::sin (2.0 * std::numbers::pi * (turn_ + 0.25 * static_cast<double> (i)));
-            taps_[i] = ReadPoint::at (std::max (static_cast<double> (DelayLine::kMargin), length + swing));
+            side.taps[i] = ReadPoint::at (std::max (static_cast<double> (DelayLine::kMargin), length + swing));
         }
     }
 }
@@ -382,15 +436,16 @@ void WornChannel::reset() noexcept
     diffuseHigh_.reset();
 }
 
-double WornChannel::process (double x, const WornShape& s) noexcept
+double WornChannel::process (double x, const WornShape& s, int channel) noexcept
 {
+    const auto& side = s.side (channel);
     switch (s.mode_)
     {
         case Mode::Clean: break;
-        case Mode::Bucket: return bucket (x, s);
-        case Mode::Tape: return tape (x, s);
-        case Mode::Digital: return digital (x, s);
-        case Mode::Diffuse: return diffuse (x, s);
+        case Mode::Bucket: return bucket (x, s, side);
+        case Mode::Tape: return tape (x, s, side);
+        case Mode::Digital: return digital (x, s, side);
+        case Mode::Diffuse: return diffuse (x, s, side);
     }
     return x;
 }
@@ -407,13 +462,13 @@ double WornChannel::withHiss (double x, double noise, const WornShape& s) noexce
 // Compression 2:1, circuit, expansion 1:2: a quiet sound meets the circuit as if it were louder. Both gains apply at
 // the same instant, with the filter after them. With the filter in between, it would hold the sound while the gain
 // moves, and every attack would come out louder than it went in: the loop would grow at 100 %.
-double WornChannel::bucket (double x, const WornShape& s) noexcept
+double WornChannel::bucket (double x, const WornShape& s, const WornShape::Side& side) noexcept
 {
     level_ = std::max (std::abs (x), level_ * s.levelFall_);
     const double gain = std::sqrt (std::max (level_, kSilence) / kBucketNominal);
     x = gain * saturate (x / gain, x > 0.0 ? s.push_ : kBucketLean * s.push_);
     x = bucketLow_.process (bucketHigh_.process (x, s.bucketHigh_), s.bucketLow_);
-    return withHiss (x, s.bucketHiss_.linear(), s);
+    return withHiss (x, side.noise, s);
 }
 
 // A shelf: 1 for the highs, less for the lows, never more than 1.
@@ -423,7 +478,7 @@ double WornChannel::lighten (double x, const WornShape& s) noexcept
     return s.lowsTaken_ > 0.0 ? x - s.lowsTaken_ * lows : x;
 }
 
-double WornChannel::tape (double x, const WornShape& s) noexcept
+double WornChannel::tape (double x, const WornShape& s, const WornShape::Side& side) noexcept
 {
     x = lighten (x, s);
     // Highs saturate first. Written as what the saturation takes away, so that Drive 0 leaves the input as it is.
@@ -445,10 +500,10 @@ double WornChannel::tape (double x, const WornShape& s) noexcept
     // Between two ways that each have a gain of 1 at most, the gain stays 1 at most.
     const double bumped = s.tapeRoom_ * tapeBump_.process (x, s.tapeBump_);
     x = s.flat_ > 0.0 ? bumped + s.flat_ * (s.tapeFlatRoom_ * x - bumped) : bumped;
-    return s.loss_ * withHiss (x, s.tapeHiss_.linear(), s);
+    return side.loss * withHiss (x, side.noise, s);
 }
 
-double WornChannel::digital (double x, const WornShape& s) noexcept
+double WornChannel::digital (double x, const WornShape& s, const WornShape::Side& side) noexcept
 {
     x = clipConverter (lighten (x, s), s.push_);
     const double steep = steep_.process (x, s.steep_), early = leaky_.process (x, s.leaky_);
@@ -459,13 +514,13 @@ double WornChannel::digital (double x, const WornShape& s) noexcept
 
     for (auto& e : edges_)
         e.age += s.edgeStep_;
-    if (s.tick_)
+    if (side.tick)
     {
         double sample = 0.0;
         for (int i = 0; i < ReadPoint::kPoints; ++i)
-            sample += s.sampleWeights_[static_cast<std::size_t> (i)] * past_[static_cast<std::size_t> ((newest_ + s.sampleAt_ + i) % kPast)];
+            sample += side.sampleWeights[static_cast<std::size_t> (i)] * past_[static_cast<std::size_t> ((newest_ + side.sampleAt + i) % kPast)];
         sample = quantise (sample, s.quantum_);
-        edges_[static_cast<std::size_t> (nextEdge_)] = { sample - held_, s.edgeAge_ };
+        edges_[static_cast<std::size_t> (nextEdge_)] = { sample - held_, side.edgeAge };
         nextEdge_ = (nextEdge_ + 1) % kEdges;
         held_ = sample;
     }
@@ -479,14 +534,14 @@ double WornChannel::digital (double x, const WornShape& s) noexcept
 }
 
 // Schroeder all-passes. `keep` of the sound goes through at once: the attack stays on the beat.
-double WornChannel::diffuse (double x, const WornShape& s) noexcept
+double WornChannel::diffuse (double x, const WornShape& s, const WornShape::Side& side) noexcept
 {
     x = saturate (x, s.push_);
     if (s.keep_ < 1.0)
     {
         for (std::size_t i = 0; i < stages_.size(); ++i)
         {
-            const double late = stages_[i].read (s.taps_[i]);
+            const double late = stages_[i].read (side.taps[i]);
             const double v = x - s.keep_ * late;
             stages_[i].write (static_cast<float> (v));
             x = s.keep_ * v + late;

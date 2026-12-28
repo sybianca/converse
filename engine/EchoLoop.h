@@ -2,6 +2,8 @@
 // The echo: conversions, two heads on one line per channel, and everything that wears the sound at each pass.
 // Order of a pass: input + return, Low cut, High cut, what the mode does (Drive, Wear), Motion if in the loop,
 // DC blocker, soft clip, line. Motion after the loop comes on what the output head reads.
+// Between the channels (docs/adr/0007): in Ping-pong the input goes left in mono and each return comes from the other
+// channel. In Wide the two channels wear and move apart, and the right one is heard a little later.
 // Every stage has a small-signal gain of 1 at most, so 100 % of Feedback is the exact limit.
 #pragma once
 
@@ -20,10 +22,13 @@
 namespace converse
 {
 
+enum class Stereo { Straight, Wide, PingPong };
+
 class EchoLoop
 {
 public:
     static constexpr int kChannels = 2;
+    static constexpr double kWideDelayMs = 11.0, kLongestWideDelayMs = 40.0;
 
     struct Settings
     {
@@ -33,6 +38,7 @@ public:
         double drive = 0.0, wear = 0.0, wobble = 0.0; // 0 to 1
         double lowCutHz = 0.0;  // 0: off
         double highCutHz = 0.0; // 0: off
+        Stereo stereo = Stereo::Straight;
         MotionSettings motion;
     };
 
@@ -40,7 +46,10 @@ public:
     void reset() noexcept;
     void set (const Settings&) noexcept;
 
-    // One host sample per channel, in and out. The input must be finite.
+    // How late the right channel is in Wide. For listening tests: jumps if the echo is playing.
+    void setWideDelayMs (double) noexcept;
+
+    // One host sample per channel, in and out. The input must be finite. With one channel, Stereo has no effect.
     void process (const float* in, float* out, int channels) noexcept;
 
 private:
@@ -77,7 +86,7 @@ private:
     void advanceControls() noexcept;
     void updateCoefficients() noexcept;
     static Heads aim (const HeadPath::Position&, double lag, double most, double taken) noexcept; // `most`: as a share of the delay
-    float pass (Channel&, double x) noexcept;
+    float pass (int channel, double x) noexcept;
 
     std::array<Channel, kChannels> channels_;
     Mode mode_ = Mode::Clean;
@@ -92,6 +101,11 @@ private:
     bool stale_ = true;
 
     LinearRamp<double> feedback_, drive_;
+    LinearRamp<double> cross_; // Ping-pong: 0, each channel feeds itself; 1, each feeds the other
+    LinearRamp<double> late_;  // Wide: share of the right channel that is heard late
+    DelayLine rightLine_;
+    ReadPoint wideTap_;
+    int stereoRamp_ = 1;
     Cutoff lowCut_, highCut_, wearLow_, wearHigh_;
     double push_ = 0.0; // Drive as a gain minus 1
     SecondOrderCoefficients lowCutShape_, highCutShape_;

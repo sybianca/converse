@@ -54,7 +54,7 @@ std::string whyUnavailable (params::Id id)
         case Id::Wobble: case Id::LowCut: case Id::HighCut: case Id::Output: case Id::Bypass:
         case Id::MotionType: case Id::MotionPlace: case Id::MotionRate: case Id::MotionSync: case Id::PhaserDepth: case Id::PhaserRes:
         case Id::FilterType: case Id::FilterFreq: case Id::FilterRes: case Id::ShiftHz: case Id::ShiftDepth: case Id::PitchSemi:
-        case Id::PitchFine: case Id::PitchGrain:
+        case Id::PitchFine: case Id::PitchGrain: case Id::Stereo: case Id::Width:
             return {};
         default:
             return "the engine does not use \"" + std::string (info.id) + "\" yet";
@@ -67,6 +67,12 @@ AudioBuffer render (const AudioBuffer& input, const RenderSettings& settings)
         throw std::runtime_error ("render: block size from 1, tail from 0, one or two channels");
 
     AudioBuffer buffer = input;
+    // A mono file has no sides: a stereo setting gives it two channels.
+    const auto needsTwo = [] (params::Id id) { return id == params::Id::Stereo || id == params::Id::Width; };
+    if (buffer.channels.size() == 1
+        && (std::any_of (settings.values.begin(), settings.values.end(), [&] (const auto& v) { return needsTwo (v.first); })
+            || std::any_of (settings.changes.begin(), settings.changes.end(), [&] (const auto& c) { return needsTwo (c.id); })))
+        buffer.channels.push_back (buffer.channels[0]);
     const auto frames = input.frames() + static_cast<std::size_t> (std::llround (settings.tailSeconds * input.sampleRate));
     for (auto& channel : buffer.channels)
         channel.resize (frames, 0.0f);
@@ -76,6 +82,8 @@ AudioBuffer render (const AudioBuffer& input, const RenderSettings& settings)
         engine.setParameter (id, value);
     engine.setTempo (settings.bpm);
     engine.prepare (input.sampleRate, settings.blockSize);
+    if (settings.wideDelayMs > 0.0)
+        engine.setWideDelayMs (settings.wideDelayMs);
 
     const int channels = static_cast<int> (buffer.channels.size());
     for (std::size_t start = 0; start < frames; start += static_cast<std::size_t> (settings.blockSize))
