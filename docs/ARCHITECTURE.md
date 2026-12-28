@@ -85,11 +85,11 @@ Réalisé en CNVS-14, valeurs et ajouts dans l’[ADR 0005](adr/0005-motion.md).
 
 ## Stabilité
 
-**Règle : tous les étages de la boucle ont un gain maximal de 1 à petit signal.** Sous 100 %, aucun mode ne s’entretient, à aucun réglage. 100 % est la limite exacte sans usure ; Wear la repousse un peu : 102 % en Tape à l’ouverture. Les filtres de Tape rendent ce qu’ils retirent à leur meilleure fréquence ([ADR 0006](adr/0006-emballement.md)). Au-delà, l’écrêtage borne l’énergie.
+**Règle : tous les étages de la boucle ont un gain maximal de 1 à petit signal.** Sous 100 %, aucun mode ne s’entretient, à aucun réglage. 100 % est la limite exacte sans usure ; Wear la repousse un peu : 102 % en Tape à l’ouverture. Les filtres de Tape rendent ce qu’ils retirent à leur meilleure fréquence ([ADR 0006](adr/0006-emballement.md)). Au-delà, l’écrêtage borne l’énergie. **Seule exception, au-dessus de 100 % :** le plancher de Pitch, qui ajoute le grave non transposé au son transposé et peut dépasser 1.
 
 | Risque | Réponse | Preuve actuelle |
 | --- | --- | --- |
-| Pic de résonance à fort Feedback | Filtre normalisé par son maximum, puis coude à 0,5 et plafond à 1 (`softClip` de Confine) | Calculé : passe-bas Q 20 à 110 %, la boucle reçoit au plus +0,5 dBFS avant l’écrêtage, contre +29,2 dBFS sans normalisation |
+| Pic de résonance à fort Feedback | Filtre normalisé par son maximum, puis coude à 0,5 et plafond à 1 (`softClip` de Confine) | Calculé : passe-bas Q 20 à 125 %, la boucle reçoit au plus +2,7 dBFS avant l’écrêtage, contre +30,3 dBFS sans normalisation |
 | Saturation qui ajoute du gain | Pente de 1 à l’origine et courbe concave, compensation de niveau hors boucle | Mesuré en Clean |
 | Cycle limite de la quantification | Troncature vers zéro de la valeur compandée, jamais d’arrondi | Calculé : à 97 % et 12 bits, l’arrondi laisse un résidu à −42 dBFS pour toujours, la troncature atteint zéro exact en 131 passages |
 | Souffle sans signal | Souffle = tirage × enveloppe du signal × Wear, exactement nul sous −80 dBFS | Mesuré (R05) |

@@ -48,9 +48,9 @@ R04 est mesuré dans les cinq modes, avec chaque effet en Loop, neutre et aux r�
 
 Le souffle de Bucket et de Tape suit maintenant le son en 20 ms au lieu de 25. Sa traîne dépassait le seuil avec Bucket et Shift (−83 dBFS). L’écart avec le son écouté est à −72 dB sous celui-ci.
 
-## Essai : un emballement plus franc (branche `trial/wilder-runaway`), à écouter
+## Un emballement plus franc
 
-L’écoute de CNVS-15 a jugé l’emballement trop sage. Trois changements, à accepter ou à refuser ensemble ou séparément.
+L’écoute de CNVS-15 a jugé l’emballement trop sage. Trois changements, **tous retenus par l’utilisateur le 28 décembre 2026**, écart sur le gain compris.
 
 1. **Feedback va jusqu’à 125 %** au lieu de 110. Seul le dernier dixième de la course change : (0,9, 102) puis (1, 125). Au maximum, un passage ajoute 1,9 dB au lieu de 0,8. R04, R06 et R07 sont mesurés à 125 %, sans changer leurs seuils.
 2. **Tape et Digital s’éclaircissent au-dessus de 104 %.** Jusqu’à 104 %, rien ne change. Au-dessus, sous 600 Hz, le grave monte moins vite que le reste, et la bosse de Tape s’efface, entièrement à 112 %. En Digital, le filtre doux s’efface aussi : ajouté au filtre raide, qui retarde autrement, il retirait jusqu’à 7,5 dB par passage vers 2 kHz. Cette annulation existe toujours sous 104 %. Aucun gain ne dépasse 1 (test).
@@ -58,7 +58,7 @@ L’écoute de CNVS-15 a jugé l’emballement trop sage. Trois changements, à 
 
 Caisse claire aux réglages d’ouverture, Time 250 ms, niveau à 11 s et centre du spectre :
 
-| | 110 % avant | 125 % essai |
+| | 110 % avant | 125 % retenu |
 | --- | --- | --- |
 | Clean | −13 dBFS, 473 Hz | −6 dBFS, 235 Hz |
 | Bucket | −10, 1 167 | +1, 1 147 |

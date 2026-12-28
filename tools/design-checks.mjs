@@ -34,14 +34,14 @@ const softClip = (x, knee = .5, ceil = 1) => { const a = Math.abs(x); return a <
   console.log('   largest gain of the 6-bit companded truncation:', worst.toFixed(6));
 }
 
-// 3. Feedback 110 %, very resonant filter in the loop, then Feedback at 0. Peak-normalised filter or not.
+// 3. Feedback 125 %, very resonant filter in the loop, then Feedback at 0. Peak-normalised filter or not.
 {
   const run = (normalise, sr = 48000) => {
     const T = Math.round(.1 * sr), line = new Float64Array(T), g = Math.tan(Math.PI * 900 / sr), Q = 20, k = 1 / Q;
     let ic1 = 0, ic2 = 0, p = 0, peak = 0, dcx = 0, dcy = 0, filterPeak = 0, sumAbs = 0, end = 0;
     const pole = Math.exp(-2 * Math.PI * 5 / sr), stop = 12 * sr, N = stop + sr;
     for (let n = 0; n < N; n++) {
-      const t = n / sr, x = t < 1 ? .5 * noise() : 0, fb = n < stop ? 1.1 : 1.1 * Math.max(0, 1 - (n - stop) / (.02 * sr));
+      const t = n / sr, x = t < 1 ? .5 * noise() : 0, fb = n < stop ? 1.25 : 1.25 * Math.max(0, 1 - (n - stop) / (.02 * sr));
       const v0 = x + fb * line[p], a1 = 1 / (1 + g * (g + k)), v3 = v0 - ic2, v1 = a1 * (ic1 + g * v3), v2 = ic2 + g * v1;
       ic1 = 2 * v1 - ic1; ic2 = 2 * v2 - ic2;
       let y = v2 * (normalise ? 1 / Q : 1); filterPeak = Math.max(filterPeak, Math.abs(y));
@@ -52,7 +52,7 @@ const softClip = (x, knee = .5, ceil = 1) => { const a = Math.abs(x); return a <
     }
     return { 'line peak': peak.toFixed(3), 'before the clip dBFS': dB(filterPeak).toFixed(1), 'held level dBFS': dB(sumAbs).toFixed(1), '200 to 300 ms after Feedback 0, dBFS': dB(end).toFixed(1) };
   };
-  print('3. Low-pass at 900 Hz, Q 20, in the loop at 110 %, Time 100 ms', { 'peak normalised': run(true), 'not normalised': run(false) });
+  print('3. Low-pass at 900 Hz, Q 20, in the loop at 125 %, Time 100 ms', { 'peak normalised': run(true), 'not normalised': run(false) });
 }
 
 // 4. How long the echo lasts once Feedback comes down: passes to lose 90 dB, then seconds.

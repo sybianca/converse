@@ -34,7 +34,11 @@ Moteur sans JUCE et rendu hors ligne. Aucun travail d’interface avant la fin d
   - **Écoute du 28 décembre 2026, à l’aveugle et à niveau égal : trop sage. J1 n’est pas accepté.** Diffuse 5/5 dans les trois groupes de modes (« bouillonnant », « fun », avec un doute sur sa tenue dans un mix). Bucket 4/5 partout, mais « il en manque encore » à 110. Clean 3 à 4/5 (« à peine assez » à 110). Digital 3 à 4/5 (« étouffé », « sourd »). Tape 3/5, puis **2/5 à 110 : « trop sourd pour être utile »**. Clean à 104 : trop régulier, avec ou sans Wobble. Pitch +1 et Shift −120 à 5/5, Shift +35 à 3/5, **Pitch −12 à 1/5 (« quasi que du silence »)**.
   - **Mesure : la montée est trop lente.** 110 % ajoute au plus 0,83 dB par passage, moins ce que l’usure retire. Aux réglages d’ouverture, en 11 s à 110 %, le niveau ne gagne que 6 à 11 dB, sans atteindre l’écrêtage. En tournant de 90 à 110 %, aucun mode sauf Diffuse ne retrouve à 11 s son niveau de départ.
   - **Mesure : Tape et Digital s’enferment dans le grave**, vers 190 et 200 Hz en quelques secondes ; Bucket monte vers 1 100 Hz.
-  - **Défaut : Pitch −12 en Loop remplit la boucle vers 17 Hz**, sous l’audible. À corriger.
+  - **Défaut : Pitch −12 en Loop remplit la boucle vers 17 Hz**, sous l’audible. Corrigé ci-dessous.
+  - **Seconde écoute, à l’aveugle, sur les sons de l’utilisateur : tout est gardé** (Feedback jusqu’à 125 %, Tape et Digital éclaircis au-dessus de 104 %, Pitch −12 audible). L’essai est préféré dans 7 paires sur 11, l’actuel dans 2, 2 égalités. Tape sur un coup : 5/5 contre 3 (« nettement »). Digital sur charleys : 5/5 contre 3 (« trippy »). Bucket sur basse : 5/5 (« bien sale »).
+  - Réserves : Clean sur voix, 4/5 contre 5 pour l’ancien. Pitch −12, « vraiment cool » mais plus confus dans le grave. Diffuse dans un mix à 125 % : 3/5, « pas lisible mais fun », contre 5/5 à 110 %.
+  - **À reprendre : Diffuse sur un synthé tenu « sonne faux »** (2/5, puis 4/5). La boucle ne désaccorde pas : 10 cents au plus au huitième passage à Wobble 35, moins que Digital (37) et Tape (26). Hypothèse non vérifiée : des notes différentes qui se superposent. Comparer les cinq modes sur ce même son.
+  - **À décider : Digital sous 104 %** perd toujours jusqu’à 7,5 dB par passage vers 2 kHz, par annulation entre deux filtres.
 
 **Point d’arrêt.** J2 commence quand les écoutes de J1 sont acceptées.
 
