@@ -79,10 +79,9 @@ private:
     Clocked jitter_ { 4 };
     SteepLowPass<kSteepSections, true>::Coefficients steep_;
     SecondOrderCoefficients leaky_;
-    FirstOrderCoefficients digitalLow_;
     double leak_ = 0.0, foldRoom_ = 1.0;
     ReadPoint bareTap_;   // the same for the bare steps of the clock, beside the smoothed ones
-    ReadPoint gentleTap_; // how much later the steep filter speaks: the gentle one waits, or the two would cancel out
+    ReadPoint gentleTap_; // how much later the steep filter speaks: the gentle one waits a part of it, or the two would cancel out
     double edges_ = 0.0; // share of the held signal that skips the output filter
     int sampleAt_ = 0;
     double clockPhase_ = 0.0, clockStep_ = 0.0;
@@ -137,7 +136,6 @@ private:
     SteepLowPass<WornShape::kSteepSections, true> steep_, rebuilt_;
     SecondOrderFilter leaky_;
     DelayLine gentle_, bare_;
-    FirstOrderFilter digitalLow_;
     static constexpr int kPast = 20; // 45 microseconds at 192 kHz, and the points of the interpolation
     std::array<double, kPast> past_ {};
     int newest_ = 0;

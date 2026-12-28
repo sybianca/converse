@@ -110,9 +110,9 @@ const wild = [
 ];
 
 const kPair = [['before', 'Actuel : jusqu’à 110 %', { old: true, most: 110 }], ['after', 'Essai : jusqu’à 125 %', {}]];
-const kDigitalPair = [['before', 'Digital actuel', { old: true }], ['after', 'Essai : sans annulation, grave aminci', {}]];
+const kDigitalPair = [['before', 'Digital actuel', { old: true }], ['after', 'Essai : annulation réduite', {}]];
 const digital = (name, kinds, title, sync, points, question) => ({ name, kinds, title, settings: ['mode=Digital', `time_sync=${sync}`], points, items: kDigitalPair, matched: points === kSteady,
-    question: question ?? (points === kSteady ? 'Lequel préfères-tu en usage courant ? L’un des deux est-il sourd, l’autre trop maigre ?' : 'Lequel s’emballe comme tu l’attends ?') });
+    question: question ?? (points === kSteady ? 'Lequel préfères-tu en usage courant ? L’un des deux est-il plus sourd ?' : 'Lequel s’emballe comme tu l’attends ?') });
 const kSteady = [[12, 0.42], [12.02, 0]]; // Feedback 67
 const modes = ['Clean', 'Bucket', 'Tape', 'Digital', 'Diffuse'].map((mode) => [mode.toLowerCase(), mode, { settings: [`mode=${mode}`] }]);
 
@@ -128,7 +128,7 @@ const sets = {
         scenes: [
             digital('steady-drums', ['drums'], 'Digital sur batterie, usage courant', '1/8.', kSteady),
             digital('steady-keys', ['synth'], 'Digital sur piano, usage courant', '1/8.', kSteady),
-            digital('steady-bass', ['bass'], 'Digital sur basse, usage courant', '1/8.', kSteady, 'L’essai retire du grave à l’écho. Lequel préfères-tu : le grave manque-t-il, ou laisse-t-il de la place ?'),
+            digital('steady-bass', ['bass'], 'Digital sur basse, usage courant', '1/8.', kSteady),
             digital('played-drums', ['drums'], 'Digital sur batterie, Feedback joué', '1/8', kPlayed),
             digital('played-synth', ['synth'], 'Digital sur synthé, Feedback joué', '1/8.', kPlayed),
             digital('played-vocal', ['vocal'], 'Digital sur voix, Feedback joué', '1/8.', kPlayed),
