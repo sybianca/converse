@@ -190,7 +190,7 @@ TEST_CASE ("factor 1 is a bit-exact pass-through", "[converter]")
     auto converter = prepared (1);
     for (const float x : { 0.0f, -0.0f, 1.0f, -0.3f, 1.0e-40f, 123456.75f })
     {
-        float out[1] {};
+        float out[2] {}; // gcc cannot tell that factor 1 never touches the second
         converter.up (x, out);
         CHECK (out[0] == x);
         CHECK (std::signbit (out[0]) == std::signbit (x));

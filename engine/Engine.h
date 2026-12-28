@@ -4,6 +4,7 @@
 
 #include <array>
 
+#include "EchoLoop.h"
 #include "ParamTable.h"
 #include "Ramp.h"
 #include "Tempo.h"
@@ -30,6 +31,9 @@ public:
     // Host tempo for the synced Time. An unusable value means 120 BPM.
     void setTempo (double bpm) noexcept;
 
+    // What Time really lasts: the knob, or the synced note.
+    double timeMs() const noexcept;
+
     // Channel pointers may alias (in-place). numIn and numOut are 1 or 2; a mono input feeds both outputs.
     void process (const float* const* in, int numIn, float* const* out, int numOut, int numSamples) noexcept;
 
@@ -43,8 +47,12 @@ private:
     double sampleRate_ = 48000.0;
     double bpm_ = tempo::kDefaultBpm;
     int rampLength_ = 1;
-    Ramp wet_;    // Mix, forced to 0 by Bypass
-    Ramp output_; // Output, forced to unity by Bypass
+    EchoLoop loop_;  // Clean only until CNVS-12: the other modes sound like it
+    std::array<DcBlocker, 2> effectDc_; // the clip that ends each pass can rectify a lopsided wave (docs/adr/0002)
+    Ramp inputGate_; // input of the loop, closed by Bypass
+    Ramp makeup_;    // level that Drive takes in the loop, given back here
+    Ramp wet_;       // Mix, forced to 0 by Bypass
+    Ramp output_;    // Output, forced to unity by Bypass
 };
 
 } // namespace converse

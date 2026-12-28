@@ -88,11 +88,11 @@ Passer de l’un à l’autre est un fondu de 50 ms. En Loop, le contenu déjà 
 | Risque | Réponse | Preuve actuelle |
 | --- | --- | --- |
 | Pic de résonance à fort Feedback | Filtre normalisé par son maximum, puis coude à 0,5 et plafond à 1 (`softClip` de Confine) | Calculé : passe-bas Q 20 à 110 %, la boucle reçoit au plus +0,5 dBFS avant l’écrêtage, contre +29,2 dBFS sans normalisation |
-| Saturation qui ajoute du gain | Pente de 1 à l’origine et courbe concave, compensation de niveau hors boucle | À tester |
+| Saturation qui ajoute du gain | Pente de 1 à l’origine et courbe concave, compensation de niveau hors boucle | Mesuré en Clean |
 | Cycle limite de la quantification | Troncature vers zéro de la valeur compandée, jamais d’arrondi | Calculé : à 97 % et 12 bits, l’arrondi laisse un résidu à −42 dBFS pour toujours, la troncature atteint zéro exact en 131 passages |
 | Souffle sans signal | Souffle = tirage × enveloppe du signal × Wear, exactement nul sous −80 dBFS | À tester |
 | Souffle qui s’ajoute au gain | Au plus −34 dB sous le signal, soit moins de 0,002 dB par passage, retirés du gain de l’étage | À tester |
-| Continu d’un écrêtage asymétrique | Coupe-continu normalisé à 5 Hz, après toute non-linéarité (`processNormalized` de Confine) | Repris de Confine |
+| Continu d’un écrêtage asymétrique | Coupe-continu normalisé à 5 Hz avant l’écrêtage doux, et un second hors de la boucle, sur l’effet ([ADR 0002](adr/0002-boucle-clean.md)) | Mesuré en Clean (R06) |
 | Valeur non finie | Entrée assainie et bornée à ±64 comme Confine, état fautif remis à zéro sur sa seule voie | À tester |
 
 La troncature compandée fixe un plancher : −99,5 dBFS à 12 bits, −62,6 dBFS à 6 bits. Sous ce niveau l’écho s’arrête net. C’est une dégradation voulue de Wear en Digital.
@@ -146,7 +146,7 @@ Sous 20 ms l’oreille entend une note (200 Hz à 5 ms), les écarts de réponse
 - **Mode.** Les deux chaînes traitent la même somme pendant 60 ms : 10 ms d’amorçage, 50 ms de fondu à gain constant, avant l’écriture. En rafale, seule la dernière destination attend. Une troisième chaîne n’est jamais nécessaire.
 - **Time.** Vitesse de lecture bornée entre ¼ et 4 fois. De 2 000 à 20 ms, un glissement dure alors au moins 0,66 s ; dans l’autre sens, 2,64 s. Les modes à fondu enchaînent les fondus : pas de glissement, mais un effet de crans possible lors d’une automation continue.
 - **Stereo.** Fondu de 50 ms sur les gains du croisement.
-- **Réglages continus.** Rampes de 20 ms, en octaves pour les fréquences. Traitement interne par tranches de 32 échantillons au plus.
+- **Réglages continus.** Rampes de 20 ms, en octaves pour les fréquences. Profondeur de Wobble : une seconde, car elle déplace la tête ([ADR 0002](adr/0002-boucle-clean.md)). Traitement interne par tranches de 32 échantillons au plus.
 - **Automation.** JUCE ne transmet pas la position des changements dans le bloc. Ils sont lus en début de bloc puis lissés, comme dans Confine et Contort. À 2 048 échantillons, une automation rapide de Time avance donc par marches de 43 ms, lissées.
 
 ## Stéréo
@@ -194,7 +194,7 @@ Copies adaptées, notices conservées, sans aucun chemin vers les autres projets
 | Confine | `ui/` : Theme, Fonts, Knob, ControlGesture, ValueEntry, PresetBar, CompareBar, HelpBar, SourceSwitch, DuckMeter | Dessin et gestes |
 | Contort, via Convect | `engine/Oversampler.h` | Demi-bande de 97 coefficients |
 | Convect | Bypass séparé en CLAP | Principe de l’ADR 0005 |
-| Aucun | Ligne à retard | Celle de Convect est limitée à 40 ms et à l’interpolation linéaire, dont les pertes s’accumuleraient. Lecture cubique à écrire |
+| Aucun | Ligne à retard | Celle de Convect est limitée à 40 ms et à l’interpolation linéaire, dont les pertes s’accumuleraient. Lecture à 8 points, [ADR 0001](adr/0001-interpolation-de-la-ligne.md) |
 
 À la date de lecture, Contort et Convect avaient des changements non validés. La révision exacte de chaque fichier repris sera notée au moment de la copie.
 

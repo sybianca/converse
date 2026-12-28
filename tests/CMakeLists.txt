@@ -29,6 +29,10 @@ add_test(NAME render_mix_zero_is_the_input
   COMMAND ${CMAKE_COMMAND} -DSOURCES=$<TARGET_FILE:converse-sources> -DRENDER=$<TARGET_FILE:converse-render>
     -DDIR=${CMAKE_CURRENT_BINARY_DIR}/tmp/render -P ${CMAKE_CURRENT_SOURCE_DIR}/check_render.cmake)
 
+converse_add_tests(converse_loop_tests
+  SOURCES engine/LoopFiltersTests.cpp engine/HeadPathTests.cpp engine/EchoTests.cpp engine/StabilityTests.cpp
+  LIBS converse_render_core converse_sources)
+
 add_test(NAME spdx_headers
   COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/check_spdx.cmake)
 add_test(NAME third_party_listed

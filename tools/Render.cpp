@@ -16,6 +16,7 @@ constexpr const char* kUsage =
     "converse-render <input.wav> <output.wav> [id=value ...] [options]\n"
     "\n"
     "  id=value          any parameter of --list, with or without its unit: time=375 feedback=97% time_sync=1/8.\n"
+    "  --at SECONDS id=value   changes a setting on the way; may be repeated\n"
     "  --tempo BPM       host tempo (default: none, which means 120)\n"
     "  --rate HZ         sample rate of the render (default: the file's; anything else resamples the input)\n"
     "  --block N         block size in samples (default 128)\n"
@@ -70,6 +71,12 @@ int run (const std::vector<std::string>& args)
             return list(), 0;
         if (arg == "--tempo")
             settings.bpm = number (arg, next());
+        else if (arg == "--at")
+        {
+            const double seconds = number (arg, next());
+            const auto [id, value] = tools::parseSetting (next());
+            settings.changes.push_back ({ seconds, id, value });
+        }
         else if (arg == "--rate")
             rate = number (arg, next());
         else if (arg == "--block")
@@ -92,6 +99,12 @@ int run (const std::vector<std::string>& args)
     for (const auto& [id, value] : settings.values)
         if (const auto why = tools::whyUnavailable (id, value); ! why.empty())
             throw std::runtime_error (why);
+
+    for (const auto& change : settings.changes)
+        if (const auto why = tools::whyUnavailable (change.id, change.value); ! why.empty())
+            throw std::runtime_error (why);
+    // The default mode of the plug-in is Tape, which comes later.
+    std::fputs ("converse-render: mode Clean\n", stderr);
 
     const auto source = tools::readWav (files[0]);
     auto target = tools::SampleFormat::Float32;

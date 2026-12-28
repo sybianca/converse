@@ -1,0 +1,227 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "EchoLoop.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace converse
+{
+namespace
+{
+constexpr double kRampMs = 20.0;
+constexpr std::uint32_t kCoefficientPeriod = 16; // internal samples between two updates of a moving filter
+constexpr double kDcCornerHz = 5.0;
+
+constexpr double kDrivePushDb = 30.0;     // at Drive 100 %
+constexpr double kDriveMakeupShare = 0.5; // of the push, given back after the loop
+
+// Wear in Clean: one pole on each side, sliding towards the middle.
+constexpr double kWearLowFromHz = 10.0, kWearLowToHz = 220.0;
+constexpr double kWearHighFromHz = 40000.0, kWearHighToHz = 4500.0;
+
+double between (double from, double to, double amount) noexcept { return from * std::pow (to / from, amount); }
+
+// Slope 1 at the origin and concave: never adds gain, and exactly the input at 0.
+double saturate (double x, double push) noexcept { return push < 1e-6 ? x : std::tanh (push * x) / push; }
+
+template <typename Filter, typename Shape>
+double blend (double x, Filter& filter, const Shape& shape, double amount) noexcept
+{
+    return x + amount * (filter.process (x, shape) - x);
+}
+} // namespace
+
+double driveMakeup (double drive) noexcept
+{
+    return std::pow (10.0, kDriveMakeupShare * kDrivePushDb * drive / 20.0);
+}
+
+void EchoLoop::Cutoff::set (double hz, int ramp) noexcept
+{
+    if (hz > 0.0)
+    {
+        const double target = std::log2 (hz);
+        if (amount.value() == 0.0 && amount.target() == 0.0)
+            octave.reset (target); // coming in: nothing to slide from
+        else
+            octave.setTarget (target, ramp);
+    }
+    amount.setTarget (hz > 0.0 ? 1.0 : 0.0, ramp);
+}
+
+void EchoLoop::Cutoff::reset() noexcept
+{
+    octave.reset (octave.target());
+    amount.reset (amount.target());
+}
+
+bool EchoLoop::Cutoff::advance() noexcept
+{
+    amount.next();
+    const bool moving = octave.moving();
+    octave.next();
+    return moving;
+}
+
+double EchoLoop::Cutoff::hz() const noexcept { return std::exp2 (octave.value()); }
+
+void EchoLoop::Channel::clearFilters() noexcept
+{
+    lowCut.reset();
+    highCut.reset();
+    wearLow.reset();
+    wearHigh.reset();
+    dc.reset();
+}
+
+void EchoLoop::prepare (double hostRate, double longestTimeMs)
+{
+    factor_ = Converter::factorFor (hostRate);
+    rate_ = hostRate * factor_;
+    rampLength_ = std::max (1, static_cast<int> (std::lround (kRampMs * rate_ / 1000.0)));
+    const int longest = static_cast<int> (std::ceil ((longestTimeMs + HeadPath::kDriftMs) * rate_ / 1000.0));
+    for (auto& channel : channels_)
+    {
+        channel.converter.prepare (factor_);
+        channel.line.prepare (longest);
+        channel.dc.prepare (rate_, kDcCornerHz);
+    }
+    const int headStart = channels_[0].converter.roundTripLatency() * factor_;
+    headStart_ = headStart;
+    path_.prepare (rate_, headStart);
+}
+
+void EchoLoop::reset() noexcept
+{
+    for (auto& channel : channels_)
+    {
+        channel.converter.reset();
+        channel.line.reset();
+        channel.clearFilters();
+    }
+    feedback_.reset (feedback_.target());
+    drive_.reset (drive_.target());
+    for (auto* cutoff : { &lowCut_, &highCut_, &wearLow_, &wearHigh_ })
+        cutoff->reset();
+    path_.reset();
+    tick_ = 0;
+    updateCoefficients();
+}
+
+void EchoLoop::set (const Settings& s) noexcept
+{
+    path_.setTimeMs (s.timeMs);
+    path_.setWobble (s.wobble);
+    feedback_.setTarget (s.feedback, rampLength_);
+    drive_.setTarget (s.drive, rampLength_);
+    lowCut_.set (s.lowCutHz, rampLength_);
+    highCut_.set (s.highCutHz, rampLength_);
+    wearLow_.set (s.wear > 0.0 ? between (kWearLowFromHz, kWearLowToHz, s.wear) : 0.0, rampLength_);
+    wearHigh_.set (s.wear > 0.0 ? between (kWearHighFromHz, kWearHighToHz, s.wear) : 0.0, rampLength_);
+    stale_ = true;
+}
+
+void EchoLoop::updateCoefficients() noexcept
+{
+    push_ = std::pow (10.0, kDrivePushDb * drive_.value() / 20.0) - 1.0;
+    lowCutShape_ = SecondOrderCoefficients::highPass (lowCut_.hz(), rate_);
+    highCutShape_ = SecondOrderCoefficients::lowPass (highCut_.hz(), rate_);
+    wearLowShape_ = FirstOrderCoefficients::highPass (wearLow_.hz(), rate_);
+    wearHighShape_ = FirstOrderCoefficients::lowPass (wearHigh_.hz(), rate_);
+    stale_ = false;
+}
+
+void EchoLoop::advanceControls() noexcept
+{
+    feedback_.next();
+    const bool driveMoves = drive_.moving();
+    drive_.next();
+    bool moved = driveMoves;
+    for (auto* cutoff : { &lowCut_, &highCut_, &wearLow_, &wearHigh_ })
+        moved = cutoff->advance() || moved;
+    stale_ = stale_ || moved;
+    // Counted from reset(), not from the block, so that the block size changes nothing.
+    if (stale_ && tick_ % kCoefficientPeriod == 0)
+        updateCoefficients();
+    ++tick_;
+}
+
+EchoLoop::Heads EchoLoop::aim (const HeadPath::Position& p, double advance) noexcept
+{
+    Heads heads;
+    heads.fade = p.fade;
+    heads.to = ReadPoint::at (p.to - advance);
+    if (p.fade < 1.0)
+        heads.from = ReadPoint::at (p.from - advance);
+    return heads;
+}
+
+double EchoLoop::Heads::read (const DelayLine& line) const noexcept
+{
+    const double b = line.read (to);
+    if (fade >= 1.0)
+        return b;
+    const double a = line.read (from);
+    return a + fade * (b - a);
+}
+
+float EchoLoop::pass (Channel& c, double x) noexcept
+{
+    // A filter that is off is skipped and forgets its past.
+    if (lowCut_.active())
+        x = blend (x, c.lowCut, lowCutShape_, lowCut_.amount.value());
+    else
+        c.lowCut.reset();
+    if (highCut_.active())
+        x = blend (x, c.highCut, highCutShape_, highCut_.amount.value());
+    else
+        c.highCut.reset();
+
+    x = saturate (x, push_);
+
+    if (wearLow_.active())
+    {
+        x = blend (x, c.wearLow, wearLowShape_, wearLow_.amount.value());
+        x = blend (x, c.wearHigh, wearHighShape_, wearHigh_.amount.value());
+    }
+    else
+    {
+        c.wearLow.reset();
+        c.wearHigh.reset();
+    }
+
+    const float y = softClip (static_cast<float> (c.dc.process (static_cast<float> (x))), kLineKnee, kLineCeiling);
+    if (std::isfinite (y))
+        return y;
+    c.clearFilters(); // this channel alone starts again
+    return 0.0f;
+}
+
+void EchoLoop::process (const float* in, float* out, int channels) noexcept
+{
+    std::array<std::array<float, 2>, kChannels> inner {};
+    for (int ch = 0; ch < channels; ++ch)
+        channels_[static_cast<std::size_t> (ch)].converter.up (in[ch], inner[static_cast<std::size_t> (ch)].data());
+
+    for (int i = 0; i < factor_; ++i)
+    {
+        advanceControls();
+        path_.advance();
+        const Heads output = aim (path_.now(), headStart_);
+        const Heads loop = aim (path_.late(), 0.0);
+        for (int ch = 0; ch < channels; ++ch)
+        {
+            auto& channel = channels_[static_cast<std::size_t> (ch)];
+            float& sample = inner[static_cast<std::size_t> (ch)][static_cast<std::size_t> (i)];
+            const double heard = output.read (channel.line);
+            const double back = feedback_.value() * loop.read (channel.line);
+            channel.line.write (pass (channel, static_cast<double> (sample) + back));
+            sample = static_cast<float> (heard);
+        }
+    }
+
+    for (int ch = 0; ch < channels; ++ch)
+        out[ch] = channels_[static_cast<std::size_t> (ch)].converter.down (inner[static_cast<std::size_t> (ch)].data());
+}
+
+} // namespace converse
