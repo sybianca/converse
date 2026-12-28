@@ -50,3 +50,20 @@ L’étage de 40 ms de Diffuse demande Time à 1,3 s environ. En dessous, les é
 
 - Changer de mode en cours de jeu est immédiat, sans fondu entre les chaînes : CNVS-22.
 - Les tirages sont les mêmes à gauche et à droite : Wide viendra avec CNVS-20.
+
+## Essai : Digital sans annulation (branche `trial/digital-aligned`), à écouter
+
+L’écoute de CNVS-15 a jugé Digital « sourd » et « étouffé ». Cause mesurée : deux fois, ce mode ajoutait deux chemins qui n’avaient pas le même retard, et ils s’annulaient en partie.
+
+| Perte par passage, sinus à −10 dBFS | 1 200 Hz | 2 000 Hz | 3 000 Hz |
+| --- | --- | --- | --- |
+| Wear 20, avant (marches brutes et lissées) | 1,5 dB | 4,6 | 15,4 |
+| Wear 55, avant (filtre raide et filtre doux) | 3,4 | 7,5 | 3,3 |
+| Wear 20, chemins alignés | 0,1 | 0,2 | 0,4 |
+| Wear 55, chemins alignés | 0,4 | 0,7 | 1,5 |
+
+**Correction.** Le chemin le plus rapide attend l’autre. Un test vérifie que la perte reste sous 2,5 dB de 1 à 3 kHz.
+
+**Conséquence.** L’annulation faisait passer R03 : une fois retirée, la cinquième répétition ne différait plus que de 1,5 dB (3 demandés). Une usure voulue la remplace, commandée par Wear : le grave s’amincit (passe-haut d’ordre 1, 5 Hz à Wear 0, 118 Hz à 55, 1 600 Hz à 100), et la part de repliement passe de 0,5 à 0,7. R03 : au moins 3 dB. R11 tient aussi ; il échouait avec un grave moins aminci.
+
+À juger : l’écho perd du grave, surtout sur une batterie à grosse caisse lourde. Écoute : `tools/render-samples.mjs digital`, ancien Digital au commit `5bbb8a4`.

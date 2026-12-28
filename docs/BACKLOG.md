@@ -37,8 +37,8 @@ Moteur sans JUCE et rendu hors ligne. Aucun travail d’interface avant la fin d
   - **Défaut : Pitch −12 en Loop remplit la boucle vers 17 Hz**, sous l’audible. Corrigé ci-dessous.
   - **Seconde écoute, à l’aveugle, sur les sons de l’utilisateur : tout est gardé** (Feedback jusqu’à 125 %, Tape et Digital éclaircis au-dessus de 104 %, Pitch −12 audible). L’essai est préféré dans 7 paires sur 11, l’actuel dans 2, 2 égalités. Tape sur un coup : 5/5 contre 3 (« nettement »). Digital sur charleys : 5/5 contre 3 (« trippy »). Bucket sur basse : 5/5 (« bien sale »).
   - Réserves : Clean sur voix, 4/5 contre 5 pour l’ancien. Pitch −12, « vraiment cool » mais plus confus dans le grave. Diffuse dans un mix à 125 % : 3/5, « pas lisible mais fun », contre 5/5 à 110 %.
-  - **À reprendre : Diffuse sur un synthé tenu « sonne faux »** (2/5, puis 4/5). La boucle ne désaccorde pas : 10 cents au plus au huitième passage à Wobble 35, moins que Digital (37) et Tape (26). Hypothèse non vérifiée : des notes différentes qui se superposent. Comparer les cinq modes sur ce même son.
-  - **À décider : Digital sous 104 %** perd toujours jusqu’à 7,5 dB par passage vers 2 kHz, par annulation entre deux filtres.
+  - **À reprendre : Diffuse sur un synthé tenu « sonne faux »** (2/5, puis 4/5). La boucle ne désaccorde pas : 10 cents au plus au huitième passage à Wobble 35, moins que Digital (37) et Tape (26). Ce synthé enchaîne trois accords qui se heurtent au demi-ton, et un écho long les superpose : cause probable. Comparaison des cinq modes à écouter.
+  - **À décider : Digital sous 104 %** perd toujours jusqu’à 7,5 dB par passage vers 2 kHz, par annulation entre deux filtres. Essai à écouter, [ADR 0003](adr/0003-modes-uses.md).
 
 **Point d’arrêt.** J2 commence quand les écoutes de J1 sont acceptées.
 

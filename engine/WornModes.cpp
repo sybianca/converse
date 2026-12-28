@@ -51,12 +51,15 @@ constexpr std::uint32_t kLossWhen = 5, kLossWidth = 6, kLossDepth = 7;
 // Digital. The voice is a steep low-pass, a 32 kHz clock and 12 companded bits.
 constexpr double kClockFromHz = 32000.0, kClockToHz = 4800.0;
 constexpr double kClockCut = 13800.0 / 32000.0; // cutoff of both filters, as a share of the clock
+constexpr double kDigitalLowFromHz = 5.0, kDigitalLowToHz = 1600.0; // Wear thins the lows
 constexpr double kBitsFrom = 12.0, kBitsTo = 6.0;
 constexpr double kMu = 255.0;
-constexpr double kLeakMost = 0.5;          // share of a gentle filter that lets the highs fold, at Wear 100 %
+constexpr double kLeakMost = 0.7;          // share of a gentle filter that lets the highs fold, at Wear 100 %
+constexpr double kLongestWaitMs = 0.7;     // of the gentle filter, more than the steep one ever takes
 constexpr double kFoldCost = 0.2;          // keeps the sum of all folded gains under 1, see "At 100 % nothing grows"
 constexpr double kJitterHz = 12.0, kJitterOfClock = 0.06;
 constexpr double kEdgesFullWear = 0.4;     // from there on, nothing smooths the steps of the clock
+constexpr double kBareAlone = 0.5;         // Wear from which the bare steps, alone since kEdgesFullWear, no longer wait
 constexpr double kSampleDelayS = 4.0 / 88200.0; // constant, so that the clock meets every pass alike at every rate
 constexpr double kEdgeHz = 88200.0;        // width of an edge: 4 of these, at every sample rate
 constexpr double kEdgeWidth = 4.0;
@@ -242,6 +245,18 @@ void WornShape::updateCoefficients() noexcept
             steep_ = SteepLowPass<kSteepSections, true>::Coefficients::at (kClockCut * clock, rate_);
             leaky_ = SecondOrderCoefficients::evenLowPass (kClockCut * clock, rate_);
             leak_ = kLeakMost * wear;
+            digitalLow_ = FirstOrderCoefficients::highPass (between (kDigitalLowFromHz, kDigitalLowToHz, wear), rate_);
+            // At 0 Hz, in samples. From the analogue filter: the same time at every rate.
+            const double turn = rate_ / (2.0 * std::numbers::pi * kClockCut * clock);
+            const auto lateness = [turn] (const SecondOrderCoefficients& c) { return c.k * turn; };
+            double steep = 0.0;
+            for (const auto& section : steep_.sections)
+                steep += lateness (section);
+            const double least = kSampleDelayS * rate_;
+            const double waits = std::clamp ((kBareAlone - wear) / (kBareAlone - kEdgesFullWear), 0.0, 1.0);
+            // Read once written, hence 1.
+            gentleTap_ = ReadPoint::at (1.0 + std::max (least, steep - lateness (leaky_)));
+            bareTap_ = ReadPoint::at (1.0 + std::max (least, steep * waits));
             edges_ = std::min (1.0, wear / kEdgesFullWear);
             foldRoom_ = 1.0 / std::sqrt (1.0 + kFoldCost * leak_ * leak_);
             clockStep_ = clock / rate_;
@@ -336,6 +351,8 @@ void WornChannel::prepare (double internalRate)
 {
     for (auto& stage : stages_)
         stage.prepare (static_cast<int> (std::ceil (samplesIn (kLongestStageMs + kStageSwingMs, internalRate))) + 1);
+    gentle_.prepare (static_cast<int> (std::ceil (samplesIn (kLongestWaitMs, internalRate))) + 1);
+    bare_.prepare (static_cast<int> (std::ceil (samplesIn (kLongestWaitMs, internalRate))) + 1);
     reset();
 }
 
@@ -352,6 +369,9 @@ void WornChannel::reset() noexcept
     tapeBump_.reset();
     steep_.reset();
     leaky_.reset();
+    gentle_.reset();
+    bare_.reset();
+    digitalLow_.reset();
     rebuilt_.reset();
     raised_ = 0.0;
     past_.fill (0.0);
@@ -431,8 +451,10 @@ double WornChannel::tape (double x, const WornShape& s) noexcept
 
 double WornChannel::digital (double x, const WornShape& s) noexcept
 {
-    x = clipConverter (lighten (x, s), s.push_);
-    const double steep = steep_.process (x, s.steep_), gentle = leaky_.process (x, s.leaky_);
+    x = digitalLow_.process (clipConverter (lighten (x, s), s.push_), s.digitalLow_);
+    const double steep = steep_.process (x, s.steep_), early = leaky_.process (x, s.leaky_);
+    gentle_.write (static_cast<float> (early));
+    const double gentle = gentle_.read (s.gentleTap_);
     newest_ = newest_ == 0 ? kPast - 1 : newest_ - 1;
     past_[static_cast<std::size_t> (newest_)] = s.foldRoom_ * (steep + s.leak_ * (1.0 - s.flat_) * (gentle - steep));
 
@@ -453,7 +475,8 @@ double WornChannel::digital (double x, const WornShape& s) noexcept
         if (e.age < kEdgeWidth)
             y -= e.height * (1.0 - edge (e.age));
     const double rebuilt = rebuilt_.process (y, s.steep_);
-    return rebuilt + s.edges_ * (y - rebuilt);
+    bare_.write (static_cast<float> (y));
+    return rebuilt + s.edges_ * (bare_.read (s.bareTap_) - rebuilt);
 }
 
 // Schroeder all-passes. `keep` of the sound goes through at once: the attack stays on the beat.

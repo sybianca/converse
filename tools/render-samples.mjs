@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// The runaway, played on sounds of your own: the previous engine up to 110 % against this one up to 125 %, blind.
-//     CONVERSE_BEFORE=<tools directory of commit 6b1854d> node tools/render-samples.mjs [output directory]
+// Blind listening on sounds of your own.
+//     CONVERSE_BEFORE=<tools directory of an older build> node tools/render-samples.mjs [set] [output directory]
+// Sets: "wild" compares with commit 6b1854d, "digital" with commit 5bbb8a4.
 // Reads samples/listening.json (never committed): [{ "file": "loop.wav", "kind": "drums", "bpm": 120 }, ...].
 // macOS only: afconvert reads any format.
 import { execFile } from 'node:child_process';
@@ -10,10 +11,11 @@ import { promisify } from 'node:util';
 
 const run = promisify(execFile);
 const kRate = 48000, kPeak = 0.7; // -3 dBFS
-const out = resolve(process.argv[2] ?? 'build/renders/cnvs-15-wild');
+const setName = process.argv[2] ?? 'digital';
+const out = resolve(process.argv[3] ?? join('build/renders', `cnvs-15-${setName}`));
 const before = process.env.CONVERSE_BEFORE;
 if (!before) {
-    console.error('set CONVERSE_BEFORE to the tools directory of a build of commit 6b1854d');
+    console.error('set CONVERSE_BEFORE to the tools directory of an older build: see the top of this file');
     process.exit(1);
 }
 const list = JSON.parse(readFileSync('samples/listening.json', 'utf8'));
@@ -91,7 +93,7 @@ const kPlayed = [[2.5, 0.45], [4, 1], [8, 1], [8.3, 0.4], [9.8, 0.4], [10.3, 1],
 const kHeld = [[1, 0.5], [2, 1], [12, 1], [12.02, 0]];
 const kSeconds = 12, kTail = 4;
 
-const scenes = [
+const wild = [
     { name: 'tape-drums', kinds: ['drums'], title: 'Tape sur batterie, Feedback joué', settings: ['mode=Tape', 'time_sync=1/8.'] },
     { name: 'digital-drums', kinds: ['drums'], title: 'Digital sur batterie, Feedback joué', settings: ['mode=Digital', 'time_sync=1/8'] },
     { name: 'bucket-bass', kinds: ['bass', 'synth'], title: 'Bucket sur basse, Feedback joué', settings: ['mode=Bucket', 'time_sync=1/8.'] },
@@ -107,32 +109,72 @@ const scenes = [
         question: 'Tu doutais de Diffuse dans un mix. La basse et la batterie restent-elles lisibles quand l’écho s’emballe ?' },
 ];
 
-const groups = await Promise.all(scenes.map((scene) => ({ ...scene, sample: pick(scene.kinds), beside: scene.with && pick(scene.with) }))
+const kPair = [['before', 'Actuel : jusqu’à 110 %', { old: true, most: 110 }], ['after', 'Essai : jusqu’à 125 %', {}]];
+const kDigitalPair = [['before', 'Digital actuel', { old: true }], ['after', 'Essai : sans annulation, grave aminci', {}]];
+const digital = (name, kinds, title, sync, points, question) => ({ name, kinds, title, settings: ['mode=Digital', `time_sync=${sync}`], points, items: kDigitalPair, matched: points === kSteady,
+    question: question ?? (points === kSteady ? 'Lequel préfères-tu en usage courant ? L’un des deux est-il sourd, l’autre trop maigre ?' : 'Lequel s’emballe comme tu l’attends ?') });
+const kSteady = [[12, 0.42], [12.02, 0]]; // Feedback 67
+const modes = ['Clean', 'Bucket', 'Tape', 'Digital', 'Diffuse'].map((mode) => [mode.toLowerCase(), mode, { settings: [`mode=${mode}`] }]);
+
+const sets = {
+    wild: {
+        title: 'Converse · CNVS-15, l’emballement joué sur tes sons',
+        intro: 'Des paires à l’aveugle, avec le même geste sur Feedback. Baisse le volume avant de commencer : certains extraits montent très fort. Dans une paire, le direct a le même niveau des deux côtés ; seul l’écho diffère, y compris en niveau.',
+        scenes: wild,
+    },
+    digital: {
+        title: 'Converse · CNVS-15, Digital éclairci et Diffuse comparé',
+        intro: 'Six paires sur Digital, puis deux groupes pour comprendre ce qui sonne faux dans Diffuse. Baisse le volume avant les paires où Feedback est joué. En usage courant, les extraits sont à niveau égal ; quand Feedback est joué, seul le direct l’est.',
+        scenes: [
+            digital('steady-drums', ['drums'], 'Digital sur batterie, usage courant', '1/8.', kSteady),
+            digital('steady-keys', ['synth'], 'Digital sur piano, usage courant', '1/8.', kSteady),
+            digital('steady-bass', ['bass'], 'Digital sur basse, usage courant', '1/8.', kSteady, 'L’essai retire du grave à l’écho. Lequel préfères-tu : le grave manque-t-il, ou laisse-t-il de la place ?'),
+            digital('played-drums', ['drums'], 'Digital sur batterie, Feedback joué', '1/8', kPlayed),
+            digital('played-synth', ['synth'], 'Digital sur synthé, Feedback joué', '1/8.', kPlayed),
+            digital('played-vocal', ['vocal'], 'Digital sur voix, Feedback joué', '1/8.', kPlayed),
+            { name: 'chords', kinds: ['chords'], title: 'Le synthé qui sonnait faux, dans les cinq modes', settings: ['time_sync=1/4'], points: [[2.5, 0.45], [4, 0.9], [9, 0.9], [9.3, 0.4], [12, 0.4], [12.02, 0]], items: modes, matched: true,
+                question: 'Tous sonnent-ils faux, ou seulement certains ? Lesquels ? Écoute surtout quand les accords changent.' },
+            { name: 'chords-diffuse', kinds: ['chords'], title: 'Le même synthé dans Diffuse, avec trois réglages', settings: ['mode=Diffuse'], points: kSteady, matched: true,
+                question: 'Quel extrait sonne juste ? Cela dit si le coupable est le mouvement de hauteur ou l’écho qui déborde sur l’accord suivant.',
+                items: [['open', 'Wobble 35, Time 1/4', { settings: ['time_sync=1/4'] }], ['still', 'Wobble 0, Time 1/4', { settings: ['time_sync=1/4', 'wobble=0'] }], ['short', 'Wobble 35, Time 1/16, écho plus court', { settings: ['time_sync=1/16'] }]] },
+        ],
+    },
+};
+const set = sets[setName];
+if (!set) {
+    console.error(`unknown set "${setName}": ${Object.keys(sets).join(', ')}`);
+    process.exit(1);
+}
+
+const groups = await Promise.all(set.scenes.map((scene) => ({ items: kPair, ...scene, sample: pick(scene.kinds), beside: scene.with && pick(scene.with) }))
     .filter((s) => s.sample && (!s.with || s.beside)).map(async (s) => {
         const bpm = s.beside?.bpm ?? s.sample.bpm;
         const source = lay(s.sample, s.once ? Math.min(kSeconds, 240 / bpm) : kSeconds, bpm);
         const file = (what) => `${s.name}-${what}.wav`, raw = (what) => join(out, 'raw', file(what));
         writeWav(raw('dry'), source);
         const tail = kTail + kSeconds - source[0].length / kRate;
-        const versions = [['before', before, 110], ['after', resolve('build/release/tools'), 125]];
-        await Promise.all(versions.map(([what, tools, most]) => run(join(resolve(tools), 'converse-render'),
-            [raw('dry'), raw(what), 'mix=45', ...s.settings, 'feedback=70', '--tempo', String(bpm), '--tail', tail.toFixed(3), ...played(s.points ?? kPlayed, most)])));
-        const beside = s.beside && lay(s.beside, kSeconds + kTail, bpm);
-        const rendered = ['dry', 'before', 'after'].map((what) => [what, readWav(raw(what)).map((c, k) => (beside ? c.map((x, n) => x + 0.7 * beside[k][n]) : c))]);
-        // One gain for the three: matched one by one, the rise that is judged here would be taken away.
-        const gain = kPeak / Math.max(...rendered.map(([, c]) => peakOf(c)));
-        for (const [what, c] of rendered) writeWav(join(out, file(what)), c.map((x) => x.map((v) => v * gain)));
+        await Promise.all(s.items.map(([what, , { old, most = 125, settings = [] }]) => run(join(resolve(old ? before : 'build/release/tools'), 'converse-render'),
+            [raw('dry'), raw(what), 'mix=45', ...s.settings, ...settings, 'feedback=70', '--tempo', String(bpm), '--tail', tail.toFixed(3), ...played(s.points ?? kPlayed, most)])));
+        const names = ['dry', ...s.items.map(([what]) => what)];
+        if (s.matched) {
+            await run('build/release/tools/converse-match', ['--target', '-20', '--ceiling', '-1', ...names.flatMap((what) => [raw(what), join(out, file(what))])]);
+        } else {
+            const beside = s.beside && lay(s.beside, kSeconds + kTail, bpm);
+            const rendered = names.map((what) => [what, readWav(raw(what)).map((c, k) => (beside ? c.map((x, n) => x + 0.7 * beside[k][n]) : c))]);
+            // One gain for all: matched one by one, the rise that is judged here would be taken away.
+            const gain = kPeak / Math.max(...rendered.map(([, c]) => peakOf(c)));
+            for (const [what, c] of rendered) writeWav(join(out, file(what)), c.map((x) => x.map((v) => v * gain)));
+        }
         return {
             title: s.title, question: s.question ?? 'Lequel s’emballe comme tu l’attends ? Lequel est le plus jouable ? Note ce qui manque ou ce qui va trop loin.',
-            reference: file('dry'),
-            items: [{ label: 'Actuel : jusqu’à 110 %', file: file('before') }, { label: 'Essai : jusqu’à 125 %', file: file('after') }],
+            reference: file('dry'), items: s.items.map(([what, label]) => ({ label, file: file(what) })),
         };
     }));
 
 writeFileSync(join(out, 'manifest.json'), JSON.stringify({
-    title: 'Converse · CNVS-15, l’emballement joué sur tes sons',
-    intro: 'Des paires à l’aveugle, avec le même geste sur Feedback. Baisse le volume avant de commencer : certains extraits montent très fort. Dans une paire, le direct a le même niveau des deux côtés ; seul l’écho diffère, y compris en niveau.',
+    title: set.title,
+    intro: set.intro,
     groups,
 }, null, 2));
 await run(process.execPath, ['tools/listening-page.mjs', join(out, 'manifest.json'), join(out, 'index.html')]);
-console.log(`${groups.length} pairs in ${out}`);
+console.log(`${groups.length} groups in ${out}`);

@@ -390,6 +390,39 @@ TEST_CASE ("Tape and Digital get lighter above 104 %, and never gain", "[stabili
         }
 }
 
+TEST_CASE ("The two ways through Digital never cancel out", "[modes]")
+{
+    // A steep and a gentle filter, bare and smoothed steps: added out of step, they once took 7.5 dB per pass at 2 kHz.
+    for (const double rate : { 88200.0, 96000.0, 192000.0 })
+        for (const double wear : { 0.0, 0.1, 0.2, 0.3, 0.45, 0.55 })
+            for (const double hz : { 1000.0, 2000.0, 3000.0 })
+            {
+                WornShape shape;
+                WornChannel channel;
+                shape.prepare (rate, 0.0);
+                shape.set (Mode::Digital, wear, 0.0, 375.0);
+                shape.reset();
+                channel.prepare (rate);
+                channel.reset();
+                const int window = static_cast<int> (0.5 * rate);
+                double sine = 0.0, cosine = 0.0;
+                for (int n = 0; n < 2 * window; ++n)
+                {
+                    shape.advance (0.0, 1.0, n % 16 == 0);
+                    const double a = 2.0 * std::numbers::pi * hz * n / rate, y = channel.process (0.3 * std::sin (a), shape);
+                    if (n >= window)
+                    {
+                        sine += y * std::sin (a);
+                        cosine += y * std::cos (a);
+                    }
+                }
+                const double loss = -dbfs (2.0 * std::hypot (sine, cosine) / (0.3 * window));
+                std::printf ("Digital, Wear %.0f at %.1f kHz | %.0f Hz loses %.2f dB per pass | 2.5\n", 100.0 * wear, rate / 1000.0, hz, loss);
+                CAPTURE (rate, wear, hz, loss);
+                CHECK (loss < 2.5);
+            }
+}
+
 TEST_CASE ("Tape gives back what its filters take, and never more", "[stability][modes]")
 {
     // Whole tenths of a kilohertz over 0.1 s: each window holds whole periods.
