@@ -24,7 +24,7 @@ Moteur sans JUCE et rendu hors ligne. Aucun travail d’interface avant la fin d
   - **Écoute du 28 décembre 2026, à l’aveugle et à niveau égal.** Clean et Diffuse : 4 et 5/5 dans tous les gestes (« shimmer » en Clean sur le geste lent, sans note).
   - **Avant et après** : le nouveau Bucket est préféré deux fois sur trois et reste ; l’ancien Tape trois fois sur trois et revient.
   - **Bucket** « cranté » sur le geste lent (2/5) : départ adouci. **À réécouter** (`cnvs-13-bucket`).
-  - **Digital** « sifflement aliasé » (2/5 sur le saut, 5/5 sur l’aller et retour) : le sifflement, vers 10,6 kHz, est présent avant tout mouvement de Time. C’est le repliement du mode, inchangé.
+  - **Digital** « sifflement aliasé » (2/5 sur le saut, 5/5 sur l’aller et retour) : le sifflement, vers 10,6 kHz, est présent avant tout mouvement de Time. C’est le repliement du mode. **Décidé : gardé tel quel.**
   - **Ondulation continue** : Clean 5/5, Digital et Tape 2/5. Geste extrême, laissé tel quel.
 - [ ] **CNVS-14 Motion, Loop contre Post.** Quatre effets, deux positions. *Fin : R07 avec résonance et Feedback au maximum, R14. **Écoute : huit paires Loop et Post à niveau égal.** Dire si un chorus manque vraiment.*
 - [ ] **CNVS-15 Emballement.** Caisse claire, Feedback de 90 à 110 % puis 0. *Fin : R04 dans tous les modes. Reprendre la remarque de CNVS-11 : à 104 %, Clean monte puis se fige. **Écoute : l’approche des 100 % est-elle jouable ?** Sinon revoir les segments de la loi. Vérifier Shift et Pitch au-delà de 100 %.*
