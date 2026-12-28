@@ -161,7 +161,7 @@ Width agit en mid/side comme dans Confine : **la somme mono ne change jamais**. 
 
 ## Ducking
 
-Le détecteur est `engine/Ducker.h` de Confine, repris tel quel avec sa notice, espace de noms excepté. Il lit l’entrée brute avant tout traitement, ou le bus auxiliaire, jamais les deux. La réduction Effect s’applique après Width, Dry sur le direct, toutes deux avant Mix. La boucle n’en sait rien.
+Le détecteur est `engine/Ducker.h` de Confine, repris tel quel avec sa notice, espace de noms excepté. Seule la plage de Release change, jusqu’à 3 000 ms, dans la table de paramètres. Il lit l’entrée brute avant tout traitement, ou le bus auxiliaire, jamais les deux. La réduction Effect s’applique après Width, Dry sur le direct, toutes deux avant Mix. La boucle n’en sait rien.
 
 - Bus auxiliaire mono ou stéréo, lu avant toute écriture en place. Absent, il vaut zéro.
 - Bypass met les deux quantités à zéro par leur rampe.

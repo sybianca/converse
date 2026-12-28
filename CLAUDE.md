@@ -13,7 +13,7 @@ Si deux sources se contredisent, ou si une exigence est infaisable, arrête-toi 
 Conception terminée, aucun code audio. Ne commence pas le plugin avant l’accord sur les questions ouvertes de docs/SPEC.md. Les prototypes sonores passent avant l’interface.
 
 ## Famille
-Confine, Contort et Convect sont en lecture seule. Aucun chemin vers eux dans la compilation. Le code repris est copié avec sa notice et sa révision. Pour le ducking, le code de Confine fait foi, pas sa maquette.
+Confine, Contort et Convect sont en lecture seule. Aucun chemin vers eux dans la compilation. Le code repris est copié avec sa notice et sa révision. Pour le ducking, le code de Confine fait foi, pas sa maquette. Seul écart accepté : Release va jusqu’à 3 000 ms.
 
 ## Architecture
 engine/  moteur C++20, aucune dépendance à JUCE

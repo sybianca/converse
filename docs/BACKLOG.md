@@ -5,7 +5,7 @@ Les identifiants R renvoient aux [exigences](SPEC.md#exigences-mesurables). Une 
 ## J0. Conception
 
 - [x] **CNVS-01 Maquette et documents.** Interactions vérifiées par `tools/check-mockup.mjs`, chiffres par `tools/design-checks.mjs`.
-- [ ] **CNVS-02 Accord** sur les trois [questions ouvertes](SPEC.md#questions-ouvertes). Voix à zéro : décidée. Restent Release, et le ducking dans les presets. Fin : réponses notées dans SPEC.md.
+- [ ] **CNVS-02 Accord** sur les trois [questions ouvertes](SPEC.md#questions-ouvertes). Voix à zéro et Release : décidées. Reste le ducking dans les presets. Fin : réponses notées dans SPEC.md.
 
 ## J1. Prototypes sonores
 
@@ -23,7 +23,7 @@ Moteur sans JUCE et rendu hors ligne. Aucun travail d’interface avant la fin d
 ## J2. Moteur complet
 
 - [ ] **CNVS-20 Stéréo.** Straight, Wide, Ping-pong, Width. *Fin : R15 et écoute en mono. Choisir le décalage de Wide.*
-- [ ] **CNVS-21 Ducking.** Reprise de `Ducker.h`. *Fin : R16 à R19. Écoute du dialogue en Input sur phrases à 120, 90, 60 et 40 BPM.*
+- [ ] **CNVS-21 Ducking.** Reprise de `Ducker.h`. *Fin : R16 à R19. Écoute du dialogue en Input sur phrases à 120, 90, 60 et 40 BPM, Release de 150 à 3 000 ms.*
 - [ ] **CNVS-22 Transitions.** Modes, Motion, Loop et Post, Stereo. *Fin : R08 sur tous les réglages, R10.*
 - [ ] **CNVS-23 Tempo.** *Fin : règles de SPEC à 40, 120, 400 BPM, sans tempo, tempo perdu en lecture.*
 - [ ] **CNVS-24 Robustesse.** *Fin : R20 à R22, R25, de 44,1 à 192 kHz et de 1 à 2 048 échantillons. Valeurs non finies, dénormaux, réglages aléatoires pendant 10 min.*

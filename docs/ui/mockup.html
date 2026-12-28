@@ -155,7 +155,7 @@ const KN={
  duck:{l:'Effect',m:LIN(0,100),d:0,f:pc,u:'%',h:'Lowers the repeats while the control signal plays. The loop keeps running.'},
  duck_dry:{l:'Dry',m:LIN(0,100),d:0,f:pc,u:'%',h:'Lowers your dry sound too, for a pumping feel. 0 % leaves it untouched.'},
  duck_threshold:{l:'Threshold',m:LIN(-60,0),d:-18,f:v=>minus(v.toFixed(1))+' dB',u:'dB',h:'Level above which the sound steps back.'},
- duck_release:{l:'Release',m:LOG(10,1000),d:150,f:ms,u:'ms',h:'Time the sound takes to come back.'}};
+ duck_release:{l:'Release',m:LOG(10,3000),d:150,f:ms,u:'ms',h:'Time the sound takes to come back.'}};
 for(const k in KN)KN[k].id=k;
 const DISC={mode:2,time_sync:0,stereo:0,motion_type:0,motion_place:0,motion_sync:0,filter_type:0,duck_source:0,bypass:0};
 const HOSTNAME={duck:'Duck effect',duck_dry:'Duck dry',phaser_res:'Phaser resonance',phaser_depth:'Phaser depth',filter_res:'Filter resonance',filter_freq:'Filter frequency',shift_depth:'Shift depth',pitch_semi:'Pitch semitones',pitch_fine:'Pitch fine',pitch_grain:'Pitch grain',motion_rate:'Motion rate'};

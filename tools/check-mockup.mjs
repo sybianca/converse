@@ -100,6 +100,9 @@ try {
   await js(`document.querySelector('${dial('drive')}').focus()`); await key('ArrowUp'); await sleep(450);
   check('arrow key', near(await value('drive'), 32.5));
 
+  await typed('duck_release', '5 s'); check('Release stops at 3 s', await js('text("duck_release")') === '3.00 s', await js('text("duck_release")'));
+  await js("$('undo').click()"); check('Release default is still 150 ms', near(await value('duck_release'), 150));
+
   // Tempo
   const tempo = await js(`(()=>{const o={};S.time_sync=1+NOTES.findIndex(n=>n.n==='1/1');for(const b of [120,60,40,0,NaN,119.99999]){hostBpm=b;o[b]=noteMs(S.time_sync)}hostBpm=400;o.short=noteMs(1);hostBpm=120;S.time_sync=0;S.time=375;render();return o})()`);
   check('1/1: 2 s at 120, halved at 60 and 40, 120 BPM without tempo', tempo[120].v === 2000 && tempo[60].v === 2000 && tempo[60].h === 1 && near(tempo[40].v, 1500) && tempo[0].v === 2000 && tempo['119.99999'].h === 0, JSON.stringify(tempo));

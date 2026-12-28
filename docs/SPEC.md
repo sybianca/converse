@@ -14,7 +14,7 @@ Version du 28 décembre 2026, avant tout code audio. **Acquis** : ce que le cahi
 | 4 | Le ducking est au cœur du geste musical, mais son défaut est 0 et les presets de Confine le laissent à 0 | Défaut et presets à 0, comme Confine | Oui |
 | 5 | Trois réglages par effet, mais Filter demande aussi trois types | Trois potentiomètres, plus un sélecteur Type à place fixe | Non |
 | 6 | L’orange signale l’auto-oscillation, mais des filtres serrés l’empêchent au-delà de 100 % | Orange seulement si le gain de boucle estimé atteint 1. Sinon la fenêtre affiche « Held back by the filters » | Non |
-| 7 | Release doit suffire pour des phrases lentes, et reprendre la plage de Confine | Plage inchangée, écart proposé [plus bas](#release-et-phrases-lentes) | Oui |
+| 7 | Release doit suffire pour des phrases lentes, et reprendre la plage de Confine | **Décidé le 28 décembre 2026.** Course prolongée à 3 000 ms, [seul écart](#release-et-phrases-lentes) avec Confine | Donné |
 
 ## Dégradations voulues et défauts interdits
 
@@ -88,7 +88,7 @@ Décision acquise : à Drive, Wear et Wobble nuls, un mode garde sa couleur. Ell
 | Duck dry | `duck_dry` | 0 à 100 % | 0 % | linéaire |
 | Duck source | `duck_source` | Input, Sidechain | Input | choix 0 à 1 |
 | Threshold | `duck_threshold` | −60 à 0 dB | −18 dB | linéaire |
-| Release | `duck_release` | 10 à 1 000 ms | 150 ms | log |
+| Release | `duck_release` | 10 à 3 000 ms | 150 ms | log |
 | Bypass | `bypass` | Non, oui | Non | bypass de l’hôte, sauf en CLAP |
 
 ### Lois
@@ -111,7 +111,10 @@ Baisse minimale entre deux notes, à Effect 100 %. La valeur visée est 24 dB : 
 | Croches à 60 BPM | 500 ms | 0 | 0,4 | 12,2 | 18,1 | 20,1 |
 | Croches à 40 BPM | 750 ms | 0 | 0 | 6,1 | 15,1 | 18,0 |
 
-**La course de Confine suffit jusque vers 90 BPM.** Pour des phrases plus lentes, 1 000 ms laisse remonter l’écho à mi-hauteur entre les notes. **Écart proposé : prolonger `duck_release` à 3 000 ms**, défaut et loi inchangés. Les réglages communs garderaient leur valeur en ms, pas leur position. La V1 suit Confine tant que l’accord n’est pas donné.
+**La course de Confine suffit jusque vers 90 BPM.** Pour des phrases plus lentes, 1 000 ms laisse remonter l’écho à mi-hauteur entre les notes. **Écart décidé : `duck_release` va jusqu’à 3 000 ms.** Identifiant, défaut (150 ms), loi logarithmique et détecteur restent ceux de Confine.
+
+- À valeur égale en ms, les gains sont identiques à ceux de Confine (R16). Au-delà de 1 000 ms, la même classe `Ducker` sert de témoin : seule la table de paramètres de Confine borne la valeur.
+- Une même position de potentiomètre ne donne plus la même durée que dans Confine. Copier une automation normalisée d’un plugin à l’autre décale donc Release.
 
 ## Automation, session et presets
 
@@ -205,5 +208,5 @@ Deux lignes indépendantes, motifs rythmiques, accentuation, éditeur de séquen
 ## Questions ouvertes
 
 - [x] **Voix à zéro** (contradiction 1) : oui, chaque mode garde sa couleur. Décidé le 28 décembre 2026.
-- [ ] **Release** : prolonger la course à 3 000 ms ?
+- [x] **Release** : course prolongée à 3 000 ms, défaut de 150 ms inchangé. Décidé le 28 décembre 2026.
 - [ ] **Presets et ducking** : les presets d’usine peuvent-ils activer le ducking, puisqu’il porte le geste principal ?
