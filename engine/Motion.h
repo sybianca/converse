@@ -29,7 +29,7 @@ struct MotionSettings
     double rateHz = 0.3;
     double phaserDepth = 0.6, phaserResonance = 0.3; // 0 to 1
     FilterType filterType = FilterType::LowPass;
-    double filterHz = 900.0, filterResonance = 0.45;
+    double filterHz = 900.0, filterResonance = 0.2;
     double shiftHz = 35.0, shiftDepth = 0.0;
     double semitones = 12.0, grainMs = 45.0;
     double timeMs = 375.0; // a grain is never longer

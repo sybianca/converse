@@ -87,7 +87,7 @@ inline constexpr std::array<Info, kCount> kAll { {
     { "phaser_res",     "Phaser resonance", Kind::Float,   Curve::Linear,           Format::Percent,      0.0,     100.0,   30.0 },
     { "filter_type",    "Filter type",      Kind::Choice,  Curve::Linear,           Format::Choice,       0.0,     2.0,     0.0, kFilterNames },
     { "filter_freq",    "Filter frequency", Kind::Float,   Curve::Log,              Format::Frequency,    80.0,    8000.0,  900.0 },
-    { "filter_res",     "Filter resonance", Kind::Float,   Curve::Linear,           Format::Percent,      0.0,     100.0,   45.0 },
+    { "filter_res",     "Filter resonance", Kind::Float,   Curve::Linear,           Format::Percent,      0.0,     100.0,   20.0 },
     { "shift_hz",       "Shift",            Kind::Float,   Curve::SignedCubic,      Format::SignedHertz,  -1000.0, 1000.0,  35.0 },
     { "shift_depth",    "Shift depth",      Kind::Float,   Curve::Linear,           Format::Percent,      0.0,     100.0,   0.0 },
     { "pitch_semi",     "Pitch semitones",  Kind::Integer, Curve::Linear,           Format::Semitones,    -12.0,   12.0,    12.0 },

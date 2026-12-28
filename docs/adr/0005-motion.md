@@ -19,6 +19,8 @@ Statut : acceptée le 28 décembre 2026 (CNVS-14). **Les valeurs sonores restent
 - **Mise en route de Pitch.** Il remplit d’abord sa mémoire, pendant 140 ms environ, avant son fondu de 50 ms.
 - **Grains et vitesse** suivent le temps réel et non le compte des échantillons.
 
+- **Resonance de Filter à 20 % par défaut**, au lieu de 45, décidé après l’écoute : la division par la résonance retirait 10 dB par passage sous la coupure, contre 3,4 maintenant. R14 en Clean passe de 3,38 à 2,03 : la marge est faible.
+
 ## R14 : deux façons de mesurer
 
 SPEC demande la mesure avec les réglages par défaut. Deux causes étrangères à Loop et Post la brouillent : à 0,30 Hz, l’effet n’est pas au même endroit de son cycle à la première et à la cinquième répétition ; et Tape assombrit la cinquième répétition, où il reste donc moins à transformer.
@@ -28,7 +30,7 @@ Le test juge le même seuil en Clean, avec un cycle par répétition (0,5 Hz, Ti
 | Effet | Loop, test (au moins 2) | Post, test (0,8 à 1,2) | Loop, défauts | Post, défauts |
 | --- | --- | --- | --- | --- |
 | Phaser | 2,29 | 1,00 | **1,65** | **1,92** |
-| Filter | 3,38 | 1,00 | 2,96 | **0,45** |
+| Filter | 2,03 | 1,00 | 2,69 | **0,50** |
 | Shift | 3,20 | 1,02 | **1,78** | 0,92 |
 | Pitch | 3,43 | 0,89 | 2,64 | 0,92 |
 

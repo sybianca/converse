@@ -162,8 +162,8 @@ const cnvs14 = {
     groups: [
         loopAndPost('pad', 'phaser', 'Phaser sur nappe, réglages par défaut', ['motion_type=Phaser'], kWhich),
         loopAndPost('phrase', 'phaser', 'Phaser sur phrase, Depth 100, Resonance 60, un cycle en 2 s', ['motion_type=Phaser', 'phaser_depth=100', 'phaser_res=60', 'motion_rate=0.5'], kWhich),
-        loopAndPost('pad', 'filter', 'Filter sur nappe, passe-bas par défaut', ['motion_type=Filter'], `${kWhich} L’écho disparaît-il trop vite dans l’un des deux ?`),
-        loopAndPost('drums', 'filter', 'Filter sur batterie, passe-bande à 1 200 Hz', ['motion_type=Filter', 'filter_type=BP', 'filter_freq=1200', 'motion_rate=0.5'], kWhich),
+        loopAndPost('pad', 'filter', 'Filter sur nappe, passe-bas par défaut', ['motion_type=Filter', 'filter_res=45'], `${kWhich} L’écho disparaît-il trop vite dans l’un des deux ?`),
+        loopAndPost('drums', 'filter', 'Filter sur batterie, passe-bande à 1 200 Hz', ['motion_type=Filter', 'filter_res=45', 'filter_type=BP', 'filter_freq=1200', 'motion_rate=0.5'], kWhich),
         loopAndPost('phrase', 'shift', 'Shift sur phrase, +35 Hz', ['motion_type=Shift'], kWhich),
         loopAndPost('snare', 'shift', 'Shift sur caisse claire, −120 Hz, Feedback 85', ['motion_type=Shift', 'shift_hz=-120', 'feedback=85'], kWhich),
         loopAndPost('phrase', 'pitch', 'Pitch sur phrase, +12 demi-tons', ['motion_type=Pitch'], `${kWhich} Le grain est-il plaisant ou gênant ?`),

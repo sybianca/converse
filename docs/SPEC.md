@@ -78,7 +78,7 @@ Décision acquise : à Drive, Wear et Wobble nuls, un mode garde sa couleur. Ell
 | Phaser resonance | `phaser_res` | 0 à 100 % | 30 % | linéaire |
 | Filter type | `filter_type` | LP, BP, Notch | LP | choix 0 à 2 |
 | Filter frequency | `filter_freq` | 80 à 8 000 Hz | 900 Hz | log |
-| Filter resonance | `filter_res` | 0 à 100 % | 45 % | linéaire |
+| Filter resonance | `filter_res` | 0 à 100 % | 20 % | linéaire |
 | Shift | `shift_hz` | −1 000 à +1 000 Hz | +35 Hz | cubique signée |
 | Shift depth | `shift_depth` | 0 à 100 % | 0 % | linéaire |
 | Pitch semitones | `pitch_semi` | −12 à +12 | +12 | entier |

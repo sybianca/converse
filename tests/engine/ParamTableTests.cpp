@@ -47,7 +47,7 @@ const Row kSpec[] = {
     { "phaser_res", "Phaser resonance", 0, 100, 30, lin },
     { "filter_type", "Filter type", 0, 2, 0, lin },
     { "filter_freq", "Filter frequency", 80, 8000, 900, lg },
-    { "filter_res", "Filter resonance", 0, 100, 45, lin },
+    { "filter_res", "Filter resonance", 0, 100, 20, lin },
     { "shift_hz", "Shift", -1000, 1000, 35, Curve::SignedCubic },
     { "shift_depth", "Shift depth", 0, 100, 0, lin },
     { "pitch_semi", "Pitch semitones", -12, 12, 12, lin },

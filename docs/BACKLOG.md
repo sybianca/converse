@@ -28,7 +28,7 @@ Moteur sans JUCE et rendu hors ligne. Aucun travail d’interface avant la fin d
   - **Ondulation continue** : Clean 5/5, Digital et Tape 2/5. Geste extrême, laissé tel quel.
 - [x] **CNVS-14 Motion, Loop contre Post.** Quatre effets, deux positions. *Fin : R07 avec résonance et Feedback au maximum, R14. **Écoute : huit paires Loop et Post à niveau égal.** Dire si un chorus manque vraiment.* Détails dans l’[ADR 0005](adr/0005-motion.md). R14 est jugé en Clean, un cycle par répétition : **accord attendu**. Charge au pire : 4,4 % d’un cœur, à surveiller pour R24.
   - **Écoute du 28 décembre 2026, à l’aveugle et à niveau égal.** Aucun extrait sous 3/5. Post est préféré pour Phaser et Filter (5/5 contre 3 ou 4) et pour Pitch +12 (5/5, « très beau », contre 3/5, « un peu trop »). Loop est préféré pour Shift (5/5, « encore meilleur », « belle texture »). Pitch −5 : « très difficile à départager ».
-  - **Filter en Loop** « un peu court » sur la nappe : à Resonance 45, la division par la résonance retire 10 dB par passage sous la coupure, en plus de Feedback. **À décider.**
+  - **Filter en Loop** « un peu court » sur la nappe : à Resonance 45, la division par la résonance retire 10 dB par passage sous la coupure, en plus de Feedback. **Décidé : 20 % par défaut**, soit 3,4 dB par passage. La course ne change pas.
   - Aucun chorus réclamé dans les notes ; la question reste ouverte.
 - [ ] **CNVS-15 Emballement.** Caisse claire, Feedback de 90 à 110 % puis 0. *Fin : R04 dans tous les modes. Reprendre la remarque de CNVS-11 : à 104 %, Clean monte puis se fige. **Écoute : l’approche des 100 % est-elle jouable ?** Sinon revoir les segments de la loi. Vérifier Shift et Pitch au-delà de 100 %.*
 
