@@ -85,7 +85,7 @@ Réalisé en CNVS-14, valeurs et ajouts dans l’[ADR 0005](adr/0005-motion.md).
 
 ## Stabilité
 
-**Règle : tous les étages de la boucle ont un gain maximal de 1 à petit signal.** Sous 100 %, aucun mode ne s’entretient, à aucun réglage. 100 % est la limite exacte sans usure ; Wear la repousse, jusqu’à 109 % en Tape à l’ouverture ([ADR 0006](adr/0006-emballement.md)). Au-delà, l’écrêtage borne l’énergie.
+**Règle : tous les étages de la boucle ont un gain maximal de 1 à petit signal.** Sous 100 %, aucun mode ne s’entretient, à aucun réglage. 100 % est la limite exacte sans usure ; Wear la repousse un peu : 102 % en Tape à l’ouverture. Les filtres de Tape rendent ce qu’ils retirent à leur meilleure fréquence ([ADR 0006](adr/0006-emballement.md)). Au-delà, l’écrêtage borne l’énergie.
 
 | Risque | Réponse | Preuve actuelle |
 | --- | --- | --- |

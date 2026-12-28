@@ -224,4 +224,4 @@ const cnvs15Tape = {
 };
 
 export const listeningSets = { 'cnvs-11': cnvs11, 'cnvs-12': cnvs12, 'cnvs-13': cnvs13, 'cnvs-13-bucket': cnvs13Bucket, 'cnvs-14': cnvs14, 'cnvs-15': cnvs15, 'cnvs-15-tape': cnvs15Tape };
-export const latestSet = 'cnvs-15-tape';
+export const latestSet = 'cnvs-15';

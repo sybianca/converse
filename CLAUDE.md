@@ -26,7 +26,7 @@ docs/adr/  une page par décision qui s’écarte des documents
 
 ## Règles de la boucle
 - Toute dégradation est dans la boucle, avant l’écriture dans la ligne.
-- Chaque étage a un gain maximal de 1 à petit signal. 100 % de Feedback est la limite exacte.
+- Chaque étage a un gain maximal de 1 à petit signal. Aucun mode ne s’entretient sous 100 % de Feedback ; 100 % est la limite exacte sans usure.
 - Une dégradation voulue se commande, disparaît à zéro et ne dépend pas de la fréquence d’échantillonnage. Tout le reste est un défaut.
 - Chaque mode garde sa voix à Drive, Wear et Wobble nuls : Bucket sombre, Digital granuleux. Clean seul est neutre.
 - Quantification par troncature vers zéro, jamais par arrondi. Aucun souffle sans signal. Tirages à graine fixe.
