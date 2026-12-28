@@ -44,19 +44,15 @@ std::pair<params::Id, double> parseSetting (std::string_view text)
     return { *id, *value };
 }
 
-std::string whyUnavailable (params::Id id, double value)
+std::string whyUnavailable (params::Id id)
 {
     using params::Id;
     const auto& info = params::info (id);
     switch (id)
     {
-        case Id::Time: case Id::TimeSync: case Id::Feedback: case Id::Mix: case Id::Drive: case Id::Wear:
+        case Id::Mode: case Id::Time: case Id::TimeSync: case Id::Feedback: case Id::Mix: case Id::Drive: case Id::Wear:
         case Id::Wobble: case Id::LowCut: case Id::HighCut: case Id::Output: case Id::Bypass:
             return {};
-        case Id::Mode:
-            if (value == 0.0)
-                return {};
-            return "mode " + params::toText (info, value) + " does not exist yet: only Clean does";
         default:
             return "the engine does not use \"" + std::string (info.id) + "\" yet";
     }

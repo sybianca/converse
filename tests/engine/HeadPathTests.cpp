@@ -96,3 +96,28 @@ TEST_CASE ("A new Time crossfades over 50 ms, and moves during a fade wait for i
     CHECK (path.now().to == 14400.0);
     CHECK (path.now().fade < 1e-3);
 }
+
+TEST_CASE ("Each mode moves its head in its own way, within its bounds", "[heads]")
+{
+    using converse::Mode;
+    struct Limits { Mode mode; double ms, cents; };
+    for (const auto& [mode, longestMs, cents] : { Limits { Mode::Bucket, HeadPath::kBucketMs, 31.0 }, Limits { Mode::Tape, HeadPath::kLongestSwingMs, 75.0 },
+                                                  Limits { Mode::Digital, HeadPath::kJitterMs, 50.0 }, Limits { Mode::Diffuse, 0.0, 0.0 } })
+        for (const double ms : { 20.0, 375.0 })
+        {
+            auto path = makePath (ms, 1.0);
+            path.setMode (mode);
+            path.reset();
+            double most = 0.0, speed = 0.0, previous = path.now().to;
+            for (int n = 0; n < static_cast<int> (20.0 * kRate); ++n)
+            {
+                path.advance();
+                most = std::max (most, std::abs (path.now().to - ms * kRate / 1000.0));
+                speed = std::max (speed, std::abs (path.now().to - previous));
+                previous = path.now().to;
+            }
+            CAPTURE (static_cast<int> (mode), ms, most, 1200.0 * std::log2 (1.0 + speed));
+            CHECK (most <= std::min (longestMs, 0.25 * ms) * kRate / 1000.0 + 1e-6);
+            CHECK (1200.0 * std::log2 (1.0 + speed) <= cents);
+        }
+}

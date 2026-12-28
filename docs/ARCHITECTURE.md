@@ -46,22 +46,22 @@ Ordre commun, à chaque passage : somme de l’entrée et du retour, Low cut, Hi
 | Mode | Chaîne avant l’écriture, dans l’ordre | Wobble | Quand Time bouge |
 | --- | --- | --- | --- |
 | **Clean** | Saturation douce symétrique, puis passe-haut et passe-bas à un pôle selon Wear | Dérive sinusoïdale lente de la tête, 0,15 Hz | Fondu de 50 ms entre deux têtes |
-| **Bucket** | Compression 2:1, écrêtage asymétrique du circuit, passe-bas d’ordre 4 lié à l’horloge, souffle, expansion 1:2 | Oscillation régulière de la tête, 0,8 Hz | Glissement, constante de 60 ms |
+| **Bucket** | Compression 2:1, écrêtage asymétrique du circuit, expansion 1:2, passe-bas d’ordre 4 lié à l’horloge, souffle | Oscillation régulière de la tête, 0,8 Hz | Glissement, constante de 60 ms |
 | **Tape** | Saturation de bande avec préaccentuation, perte de tête (passe-bas d’ordre 2) et bosse grave, souffle, pertes de niveau brèves | Pleurage (0,5 à 2 Hz) et scintillement (6 à 12 Hz) par bruits filtrés | Glissement du second ordre, 400 ms |
 | **Digital** | Écrêtage du convertisseur, passe-bas d’entrée volontairement incomplet, échantillonnage à horloge fixe en Hz (32 kHz à Wear 0), troncature compandée (12 bits à Wear 0) | Gigue par paliers de l’horloge de lecture | Vitesse de lecture tenue par paliers de 40 ms |
 | **Diffuse** | Saturation, puis quatre passe-tout de Schroeder par voie (0,7 à 40 ms selon Wear) | Longueur des passe-tout, en quadrature | Fondu de 50 ms entre deux têtes |
 
-Statut : **à écouter**, valeurs comprises.
+Statut : **à écouter**, valeurs comprises. Réalisé en CNVS-12, valeurs et écarts dans l’[ADR 0003](adr/0003-modes-uses.md).
 
 ### Traductions modifiées par rapport au cahier des charges
 
-- **Bucket, Wear.** Le souffle est injecté entre la compression et l’expansion. C’est la seule façon d’obtenir un « souffle de compression » qui respire avec le son et s’éteint avec lui.
+- **Bucket, Wear.** Le souffle suit la puissance du son, à −34 dB au plus : il respire et s’éteint avec lui. L’injecter entre compression et expansion rendait la boucle instable ([ADR 0003](adr/0003-modes-uses.md)).
 - **Digital, Wobble.** Moduler seulement l’horloge d’échantillonnage change le repliement mais laisse la hauteur stable. À faible Wear l’écart serait inaudible. La gigue agit donc aussi sur la lecture.
 - **Diffuse, Wear.** À 0, l’étage est court-circuité : Diffuse devient presque Clean, à son adoucissement près. Les autres modes gardent une [voix](SPEC.md#la-voix-de-chaque-mode) plus marquée.
 
 ### Ce que Diffuse s’interdit
 
-Pour rester un écho, l’étage garde l’attaque : la première sortie des passe-tout est immédiate, et leur somme ne dépasse pas 40 % de Time. Au-delà, on entre chez Confine.
+Pour rester un écho, l’étage garde l’attaque : la première sortie des passe-tout est immédiate, et leur somme ne dépasse pas 6 % de Time, valeur mesurée par R23 ([ADR 0003](adr/0003-modes-uses.md)). Au-delà, on entre chez Confine.
 
 ## Motion : Loop et Post
 
@@ -90,8 +90,8 @@ Passer de l’un à l’autre est un fondu de 50 ms. En Loop, le contenu déjà 
 | Pic de résonance à fort Feedback | Filtre normalisé par son maximum, puis coude à 0,5 et plafond à 1 (`softClip` de Confine) | Calculé : passe-bas Q 20 à 110 %, la boucle reçoit au plus +0,5 dBFS avant l’écrêtage, contre +29,2 dBFS sans normalisation |
 | Saturation qui ajoute du gain | Pente de 1 à l’origine et courbe concave, compensation de niveau hors boucle | Mesuré en Clean |
 | Cycle limite de la quantification | Troncature vers zéro de la valeur compandée, jamais d’arrondi | Calculé : à 97 % et 12 bits, l’arrondi laisse un résidu à −42 dBFS pour toujours, la troncature atteint zéro exact en 131 passages |
-| Souffle sans signal | Souffle = tirage × enveloppe du signal × Wear, exactement nul sous −80 dBFS | À tester |
-| Souffle qui s’ajoute au gain | Au plus −34 dB sous le signal, soit moins de 0,002 dB par passage, retirés du gain de l’étage | À tester |
+| Souffle sans signal | Souffle = tirage × enveloppe du signal × Wear, exactement nul sous −80 dBFS | Mesuré (R05) |
+| Souffle qui s’ajoute au gain | Au plus −34 dB sous le signal, soit moins de 0,002 dB par passage, retirés du gain de l’étage | Mesuré : à 100 %, l’énergie ne monte dans aucun mode |
 | Continu d’un écrêtage asymétrique | Coupe-continu normalisé à 5 Hz avant l’écrêtage doux, et un second hors de la boucle, sur l’effet ([ADR 0002](adr/0002-boucle-clean.md)) | Mesuré en Clean (R06) |
 | Valeur non finie | Entrée assainie et bornée à ±64 comme Confine, état fautif remis à zéro sur sa seule voie | À tester |
 

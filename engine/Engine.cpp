@@ -72,6 +72,7 @@ void Engine::updateTargets() noexcept
     const auto share = [this] (Id id) { return parameter (id) / 100.0; };
 
     EchoLoop::Settings loop;
+    loop.mode = static_cast<Mode> (static_cast<int> (parameter (Id::Mode)));
     loop.timeMs = timeMs();
     loop.feedback = share (Id::Feedback);
     loop.drive = share (Id::Drive);
@@ -80,7 +81,7 @@ void Engine::updateTargets() noexcept
     loop.lowCutHz = parameter (Id::LowCut) < params::kLowCutOffBelowHz ? 0.0 : parameter (Id::LowCut);
     loop.highCutHz = parameter (Id::HighCut) > params::kHighCutOffAboveHz ? 0.0 : parameter (Id::HighCut);
     loop_.set (loop);
-    makeup_.setTarget (static_cast<float> (driveMakeup (loop.drive)), rampLength_);
+    makeup_.setTarget (static_cast<float> (driveMakeup (loop.mode, loop.drive)), rampLength_);
 
     const bool bypassed = parameter (Id::Bypass) >= 0.5;
     inputGate_.setTarget (bypassed ? 0.0f : 1.0f, rampLength_);

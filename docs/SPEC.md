@@ -48,7 +48,7 @@ Décision acquise : à Drive, Wear et Wobble nuls, un mode garde sa couleur. Ell
 | Clean | Aucune : pleine bande |
 | Bucket | Sombre et rond : passe-bas d’ordre 4 vers 7 kHz |
 | Tape | Attaques arrondies : passe-bas d’ordre 2 vers 14 kHz, légère perte sous 25 Hz |
-| Digital | Granuleux : passe-bas raide vers 15 kHz, horloge à 32 kHz, 12 bits compandés, sans repliement |
+| Digital | Granuleux : passe-bas raide vers 14 kHz, horloge à 32 kHz, 12 bits compandés, sans repliement |
 | Diffuse | Adouci vers 14 kHz ; la diffusion elle-même vient de Wear |
 
 ## Paramètres

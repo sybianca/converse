@@ -15,7 +15,7 @@ converse_tool_library(converse_render_core RenderCore.cpp)
 target_link_libraries(converse_render_core PUBLIC converse_engine converse_wav)
 
 add_executable(converse-render Render.cpp)
-target_link_libraries(converse-render PRIVATE converse_render_core)
+target_link_libraries(converse-render PRIVATE converse_render_core converse_loudness)
 
 add_executable(converse-sources SourcesMain.cpp)
 target_link_libraries(converse-sources PRIVATE converse_sources converse_wav)

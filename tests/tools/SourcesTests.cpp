@@ -22,8 +22,9 @@ namespace
 {
 
 constexpr double kPeak = 0.501187;
-constexpr std::array<Source, 4> kSources { Source::Phrase, Source::Snare, Source::Drums, Source::Pad };
-constexpr std::array<const char*, 4> kNames { "phrase", "snare", "drums", "pad" };
+constexpr std::array<Source, 5> kSources { Source::Phrase, Source::Snare, Source::Drums, Source::Pad,
+                                           Source::Pluck };
+constexpr std::array<const char*, 5> kNames { "phrase", "snare", "drums", "pad", "pluck" };
 
 AudioBuffer atDefaultLength (Source source, double rate)
 {
@@ -122,6 +123,7 @@ TEST_CASE ("source names and default lengths")
     CHECK (defaultSeconds (Source::Snare) == 2.0);
     CHECK (defaultSeconds (Source::Drums) == 8.0);
     CHECK (defaultSeconds (Source::Pad) == 10.0);
+    CHECK (defaultSeconds (Source::Pluck) == 8.0);
 }
 
 TEST_CASE ("sources reject invalid rates and durations")
@@ -192,6 +194,36 @@ TEST_CASE ("phrase has real silences and varies from one block to the next")
     // A longer render repeats the two blocks.
     const auto twice = makeSource (Source::Phrase, 48000.0, 16.0);
     CHECK (std::equal (left.begin(), left.begin() + 192000, twice.channels[0].begin() + 384000));
+}
+
+TEST_CASE ("pluck is bright")
+{
+    const auto rate = GENERATE (44100.0, 48000.0, 96000.0);
+    const auto buffer = atDefaultLength (Source::Pluck, rate);
+    const auto above4k = std::pow (10.0, energyAboveDb (buffer, 4000.0) / 10.0);
+    const auto above8k = std::pow (10.0, energyAboveDb (buffer, 8000.0) / 10.0);
+    std::printf ("bright %6.0f Hz: %.2f %% above 4 kHz, %.2f %% above 8 kHz\n", rate, 100.0 * above4k,
+                 100.0 * above8k);
+    CHECK (above4k > 0.03);
+    CHECK (above4k < 0.15);
+    CHECK (above8k > 0.003);
+}
+
+TEST_CASE ("pluck leaves a silence between its two gestures")
+{
+    const auto buffer = atDefaultLength (Source::Pluck, 48000.0);
+    const auto floor = peakOf (buffer) * 0.001f; // -60 dB
+    const auto silent = [floor] (float v) { return std::abs (v) <= floor; };
+    for (const auto& channel : buffer.channels)
+    {
+        for (const std::size_t block : { 0u, 192000u })
+        {
+            const auto at = channel.begin() + static_cast<std::ptrdiff_t> (block);
+            CHECK_FALSE (std::all_of (at, at + 62400, silent));       // first gesture, up to 1.3 s
+            CHECK (std::all_of (at + 67200, at + 96000, silent));     // 1.4 to 2.0 s
+            CHECK_FALSE (std::all_of (at + 96000, at + 192000, silent));
+        }
+    }
 }
 
 TEST_CASE ("snare is one hit between exact zeros")

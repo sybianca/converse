@@ -94,6 +94,20 @@ constexpr double kPadRolloffExponent = 1.7;
 constexpr double kPadFadeInSeconds = 1.0;
 constexpr double kPadFadeOutSeconds = 1.5;
 
+// Pluck: A minor, a 4 s block of two gestures. The first one is over before 1.3 s.
+constexpr double kPluckBlockSeconds = 4.0;
+constexpr int kPluckNotesPerBlock = 8;
+constexpr std::array<double, kPluckNotesPerBlock> kPluckOnsetSeconds { 0.0, 0.25, 0.5, 1.0,
+                                                                       2.0, 2.375, 2.75, 3.25 };
+constexpr std::array<double, kPluckNotesPerBlock> kPluckLengthSeconds { 0.2, 0.15, 0.25, 0.25,
+                                                                        0.15, 0.1, 0.2, 0.25 };
+constexpr std::array<double, kPluckNotesPerBlock> kPluckHz { 440.0, 523.25, 659.26, 493.88,
+                                                             587.33, 783.99, 880.0, 329.63 };
+constexpr double kPluckAttackSeconds = 0.002;
+constexpr double kPluckReleaseSeconds = 0.03;
+constexpr double kPluckLevelDecayPerSecond = 12.0;
+constexpr double kPluckBrightnessDecayPerSecondPerHz = 0.0015;
+
 // splitmix64: the standard distributions differ between libraries.
 struct Random
 {
@@ -361,6 +375,34 @@ void renderPad (Canvas& canvas, double seconds)
     });
 }
 
+void renderPluck (Canvas& canvas, double seconds)
+{
+    for (int block = 0; block * kPluckBlockSeconds < seconds; ++block)
+    {
+        for (std::size_t note = 0; note < kPluckNotesPerBlock; ++note)
+        {
+            const auto onset = block * kPluckBlockSeconds + kPluckOnsetSeconds[note];
+            const auto length = kPluckLengthSeconds[note];
+            const auto hz = kPluckHz[note];
+
+            std::vector<Partial> partials;
+            for (int h = 1; h * hz < kMaxHarmonicHz; ++h) // sawtooth series
+                partials.push_back ({ h * hz, 1.0 / h, 0.0,
+                                      kPluckLevelDecayPerSecond + kPluckBrightnessDecayPerSecondPerHz * h * hz });
+
+            Bank bank (partials, canvas.sampleRate, canvas.firstOffset (onset));
+            const auto pan = note % 2 == 0 ? kNotePanOffset : -kNotePanOffset;
+            canvas.forEach (onset, length, [&] (std::size_t n, double t)
+            {
+                const auto v = bank.next() * smoothStep (t / kPluckAttackSeconds)
+                               * smoothStep ((length - t) / kPluckReleaseSeconds);
+                canvas.left[n] += v * (1.0 - pan);
+                canvas.right[n] += v * (1.0 + pan);
+            });
+        }
+    }
+}
+
 Canvas render (Source source, double sampleRate, double seconds)
 {
     const auto frames = static_cast<std::size_t> (std::llround (seconds * sampleRate));
@@ -372,6 +414,7 @@ Canvas render (Source source, double sampleRate, double seconds)
         case Source::Snare: addSnare (canvas, snareNoise(), kSnareOnsetSeconds, 1.0); break;
         case Source::Drums: renderDrums (canvas, seconds); break;
         case Source::Pad: renderPad (canvas, seconds); break;
+        case Source::Pluck: renderPluck (canvas, seconds); break;
     }
 
     canvas.forEach (seconds - kEndFadeSeconds, kEndFadeSeconds, [&] (std::size_t n, double t)
@@ -400,6 +443,7 @@ std::optional<Source> sourceFromName (std::string_view name)
     if (name == "snare") return Source::Snare;
     if (name == "drums") return Source::Drums;
     if (name == "pad") return Source::Pad;
+    if (name == "pluck") return Source::Pluck;
     return std::nullopt;
 }
 
@@ -411,6 +455,7 @@ double defaultSeconds (Source source) noexcept
         case Source::Snare: return 2.0;
         case Source::Drums: return 8.0;
         case Source::Pad: return 10.0;
+        case Source::Pluck: return 8.0;
     }
     return 8.0;
 }

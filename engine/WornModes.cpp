@@ -1,0 +1,423 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "WornModes.h"
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+
+namespace converse
+{
+namespace
+{
+constexpr double kRampMs = 20.0;
+constexpr double kStageGlideMs = 1000.0; // lengths of Diffuse and depth of its movement: faster would bend the pitch
+
+constexpr double kSilence = 1.0e-4;        // -80 dBFS: no hiss under it
+constexpr double kHissRatio = 0.02;        // -34 dB under the signal at Wear 100 %
+constexpr double kLinearNoiseScale = 2.1213203435596424; // brings a linear-interpolated draw to an RMS of 1
+constexpr double kHissFollowMs = 25.0;
+
+// Bucket. The voice is a fourth-order low-pass at 7 kHz.
+constexpr double kBucketHighFromHz = 7000.0, kBucketHighToHz = 900.0;
+constexpr double kBucketLowFromHz = 20.0, kBucketLowToHz = 320.0;
+constexpr double kBucketNominal = 0.1;     // -20 dBFS: the level that the 2:1 compression leaves alone
+constexpr double kBucketFallMs = 40.0;
+constexpr double kBucketLean = 1.6;        // the lower half clips sooner
+constexpr double kBucketHissHz = 14000.0;
+
+// Tape. The voice is a second-order low-pass at 14 kHz and a slight loss under 25 Hz.
+constexpr double kTapeHighFromHz = 14000.0, kTapeHighToHz = 2200.0;
+constexpr double kTapeLowFromHz = 25.0, kTapeLowToHz = 190.0;
+constexpr double kTapeBumpHz = 180.0, kTapeBumpQ = 0.8, kTapeBumpDb = 2.5;
+constexpr double kTapeEmphasis = 2.24, kTapeEmphasisHz = 3000.0; // +7 dB of highs before the saturation, taken back after
+constexpr double kTapeHissHz = 32000.0;
+constexpr double kTapeLossSlotHz = 4.0;    // one loss at most in each slot
+constexpr double kTapeLossLongestMs = 90.0, kTapeLossShortestMs = 35.0;
+constexpr double kTapeLossDepth = 0.85, kTapeLossOdds = 0.8, kTapeLossEase = 0.15;
+constexpr std::uint32_t kLossWhen = 5, kLossWidth = 6, kLossDepth = 7;
+
+// Digital. The voice is a steep low-pass, a 32 kHz clock and 12 companded bits.
+constexpr double kClockFromHz = 32000.0, kClockToHz = 4800.0;
+constexpr double kClockCut = 13800.0 / 32000.0; // cutoff of both filters, as a share of the clock
+constexpr double kBitsFrom = 12.0, kBitsTo = 6.0;
+constexpr double kMu = 255.0;
+constexpr double kLeakMost = 0.5;          // share of a gentle filter that lets the highs fold, at Wear 100 %
+constexpr double kFoldCost = 0.2;          // keeps the sum of all folded gains under 1, see "At 100 % nothing grows"
+constexpr double kJitterHz = 12.0, kJitterOfClock = 0.06;
+constexpr double kEdgesFullWear = 0.4;     // from there on, nothing smooths the steps of the clock
+constexpr double kSampleDelayS = 4.0 / 88200.0; // constant, so that the clock meets every pass alike at every rate
+constexpr double kEdgeHz = 88200.0;        // width of an edge: 4 of these, at every sample rate
+constexpr double kEdgeWidth = 4.0;
+
+// Diffuse. The voice is one pole at 14 kHz.
+constexpr double kDiffuseHighFromHz = 14000.0, kDiffuseHighToHz = 2800.0;
+constexpr std::array<double, kDiffuserStages> kStageFromMs { 0.7, 1.1, 1.6, 2.3 };
+constexpr std::array<double, kDiffuserStages> kStageToMs { 5.3, 11.7, 23.0, WornChannel::kLongestStageMs };
+constexpr double kStagesOfTime = 0.06;     // all of them together, never more than this share of Time
+constexpr double kHeardLag = 0.75;         // of the sum of the stages: where the ear, and the envelope, find the repeat
+constexpr double kDiffuseKeep = 0.5, kDiffuseFullWear = 0.15;
+constexpr double kDiffuseSwingHz = 0.5, kSwingOfStage = 0.3;
+
+double between (double from, double to, double amount) noexcept { return from * std::pow (to / from, amount); }
+double samplesIn (double ms, double rate) noexcept { return ms * rate / 1000.0; }
+
+// How far the diffuser is in: all of it from kDiffuseFullWear on.
+double fullness (double wear) noexcept
+{
+    const double in = std::min (1.0, wear / kDiffuseFullWear);
+    return in * in * (3.0 - 2.0 * in);
+}
+
+int rampOf (double ms, double rate) noexcept { return std::max (1, static_cast<int> (std::lround (samplesIn (ms, rate)))); }
+
+// Slope 1 at the origin and concave, like every saturation of the loop.
+double saturate (double x, double push) noexcept { return push < 1e-6 ? x : std::tanh (push * x) / push; }
+
+// Area under tanh(p x) / p - x: what a saturation takes away, as a primitive.
+double areaTaken (double x, double push) noexcept
+{
+    const double q = std::abs (push * x);
+    return (q + std::log1p (std::exp (-2.0 * q)) - std::numbers::ln2) / (push * push) - 0.5 * x * x;
+}
+
+double clipConverter (double x, double push) noexcept
+{
+    const double q = push * x, q2 = q * q;
+    return x / std::sqrt (std::sqrt (1.0 + q2 * q2));
+}
+
+// Truncation of the companded value towards zero: the result is never larger, and a small enough sound becomes
+// an exact zero. Rounding would leave a residue that goes round for ever.
+double quantise (double x, double steps) noexcept
+{
+    static const double kLog = std::log1p (kMu);
+    const double level = std::trunc (std::log1p (kMu * std::abs (x)) / kLog * steps) / steps;
+    return level > 0.0 ? std::copysign (std::min (std::abs (x), std::expm1 (level * kLog) / kMu), x) : 0.0;
+}
+
+// Integral of the cubic B-spline over [0, 4]: from 0 to 1, with its images far under those of a bare step.
+double edge (double u) noexcept
+{
+    if (u >= kEdgeWidth)
+        return 1.0;
+    if (u > 2.0)
+        return 1.0 - edge (kEdgeWidth - u);
+    if (u <= 0.0)
+        return 0.0;
+    if (u <= 1.0)
+        return u * u * u * u / 24.0;
+    return (-1.0 + u * (4.0 + u * (-6.0 + u * (4.0 - 0.75 * u)))) / 6.0;
+}
+} // namespace
+
+// ---------------------------------------------------------------------------------------------- shared by channels
+
+void WornShape::prepare (double internalRate, double inputDelay) noexcept
+{
+    rate_ = internalRate;
+    inputDelay_ = inputDelay;
+    rampLength_ = rampOf (kRampMs, internalRate);
+    glideLength_ = rampOf (kStageGlideMs, internalRate);
+    levelFall_ = std::exp (-1.0 / samplesIn (kBucketFallMs, internalRate));
+    followed_ = 1.0 - std::exp (-1.0 / samplesIn (kHissFollowMs, internalRate));
+    emphasis_ = FirstOrderCoefficients::highPass (kTapeEmphasisHz, internalRate);
+    deemphasis_ = FirstOrderCoefficients::highPass (kTapeEmphasisHz / kTapeEmphasis, internalRate);
+    edgeStep_ = kEdgeHz / internalRate;
+}
+
+void WornShape::reset() noexcept
+{
+    wear_.reset (wear_.target());
+    wobble_.reset (wobble_.target());
+    updateLengths (true);
+    updateCoefficients();
+    // Clocks start when the first input sample arrives, whatever the conversion took: same sound at every rate.
+    const auto start = [this] (double hz) { return -(inputDelay_ + 1.0) * hz / rate_; };
+    bucketHiss_.restart (start (kBucketHissHz));
+    tapeHiss_.restart (start (kTapeHissHz));
+    losses_.restart (start (kTapeLossSlotHz));
+    jitter_.restart (start (kJitterHz));
+    clockPhase_ = start (between (kClockFromHz, kClockToHz, wear_.value()) * (1.0 + kJitterOfClock * wobble_.value() * jitter_.held()));
+    turn_ = 0.0;
+    loss_ = 1.0;
+    tick_ = false;
+}
+
+void WornShape::set (Mode mode, double wear, double wobble, double timeMs) noexcept
+{
+    stale_ = stale_ || mode != mode_;
+    mode_ = mode;
+    timeMs_ = timeMs;
+    wear_.setTarget (wear, rampLength_);
+    wobble_.setTarget (wobble, glideLength_);
+    updateLengths (false);
+}
+
+void WornShape::updateLengths (bool jump) noexcept
+{
+    const double wear = wear_.target();
+    double total = 0.0;
+    std::array<double, kDiffuserStages> ms {};
+    for (std::size_t i = 0; i < ms.size(); ++i)
+        total += ms[i] = between (kStageFromMs[i], kStageToMs[i], wear);
+    const double share = std::min (1.0, kStagesOfTime * timeMs_ / total);
+    double lag = 0.0;
+    for (std::size_t i = 0; i < ms.size(); ++i)
+    {
+        // Whole samples: a diffuser at rest loses no highs.
+        const double samples = std::max (static_cast<double> (DelayLine::kMargin), std::round (samplesIn (ms[i] * share, rate_)));
+        if (jump)
+            lengths_[i].reset (samples);
+        else
+            lengths_[i].setTarget (samples, glideLength_);
+        lag += samples;
+    }
+    lag = mode_ == Mode::Diffuse ? std::round (kHeardLag * lag * fullness (wear)) : 0.0;
+    if (jump)
+        lag_.reset (lag);
+    else
+        lag_.setTarget (lag, glideLength_);
+}
+
+void WornShape::updateCoefficients() noexcept
+{
+    const double wear = wear_.value();
+    switch (mode_)
+    {
+        case Mode::Clean: break;
+        case Mode::Bucket:
+            bucketHigh_ = SteepLowPass<2>::Coefficients::at (between (kBucketHighFromHz, kBucketHighToHz, wear), rate_);
+            bucketLow_ = FirstOrderCoefficients::highPass (between (kBucketLowFromHz, kBucketLowToHz, wear), rate_);
+            break;
+        case Mode::Tape:
+            tapeHigh_ = SecondOrderCoefficients::lowPass (between (kTapeHighFromHz, kTapeHighToHz, wear), rate_);
+            tapeLow_ = FirstOrderCoefficients::highPass (between (kTapeLowFromHz, kTapeLowToHz, wear), rate_);
+            tapeBump_ = SecondOrderCoefficients::bump (kTapeBumpHz, rate_, kTapeBumpQ, std::pow (10.0, kTapeBumpDb * wear / 20.0));
+            break;
+        case Mode::Digital:
+        {
+            const double clock = between (kClockFromHz, kClockToHz, wear);
+            steep_ = SteepLowPass<kSteepSections, true>::Coefficients::at (kClockCut * clock, rate_);
+            leaky_ = SecondOrderCoefficients::evenLowPass (kClockCut * clock, rate_);
+            leak_ = kLeakMost * wear;
+            edges_ = std::min (1.0, wear / kEdgesFullWear);
+            foldRoom_ = 1.0 / std::sqrt (1.0 + kFoldCost * leak_ * leak_);
+            clockStep_ = clock / rate_;
+            quantum_ = std::exp2 (kBitsFrom + (kBitsTo - kBitsFrom) * wear - 1.0);
+            break;
+        }
+        case Mode::Diffuse:
+        {
+            diffuseHigh_ = FirstOrderCoefficients::lowPass (between (kDiffuseHighFromHz, kDiffuseHighToHz, wear), rate_);
+            keep_ = 1.0 - (1.0 - kDiffuseKeep) * fullness (wear);
+            break;
+        }
+    }
+    hiss_ = kHissRatio * wear;
+    hissRoom_ = 1.0 / std::sqrt (1.0 + hiss_ * hiss_);
+    stale_ = false;
+}
+
+void WornShape::advance (double push, bool refresh) noexcept
+{
+    push_ = push;
+    stale_ = stale_ || wear_.moving();
+    wear_.next();
+    wobble_.next();
+    if (stale_ && refresh)
+        updateCoefficients();
+
+    // Every clock runs in every mode: coming back to one never depends on where the others were.
+    bucketHiss_.advance (kBucketHissHz / rate_);
+    tapeHiss_.advance (kTapeHissHz / rate_);
+    jitter_.advance (kJitterHz / rate_);
+    losses_.advance (kTapeLossSlotHz / rate_);
+    turn_ += kDiffuseSwingHz / rate_;
+    if (turn_ >= 1.0)
+        turn_ -= 1.0;
+    for (auto& length : lengths_)
+        length.next();
+    lag_.next();
+
+    if (mode_ == Mode::Tape)
+    {
+        const double wear = wear_.value();
+        const auto slot = losses_.index();
+        const double odds = 0.5 + 0.5 * losses_.held();
+        const double there = std::clamp ((kTapeLossOdds * wear - odds) / kTapeLossEase, 0.0, 1.0);
+        loss_ = 1.0;
+        if (there > 0.0)
+        {
+            const double widthMs = kTapeLossShortestMs + (kTapeLossLongestMs - kTapeLossShortestMs) * (0.5 + 0.5 * draw (kLossWidth, slot));
+            const double width = widthMs * kTapeLossSlotHz / 1000.0;
+            const double u = (losses_.phase() - (1.0 - width) * (0.5 + 0.5 * draw (kLossWhen, slot))) / width;
+            if (u > 0.0 && u < 1.0)
+                loss_ = 1.0 - kTapeLossDepth * wear * there * (0.75 + 0.25 * draw (kLossDepth, slot)) * 0.5 * (1.0 - std::cos (2.0 * std::numbers::pi * u));
+        }
+    }
+    else if (mode_ == Mode::Digital)
+    {
+        const double step = clockStep_ * (1.0 + kJitterOfClock * wobble_.value() * jitter_.held());
+        clockPhase_ += step;
+        tick_ = clockPhase_ >= 1.0;
+        if (tick_)
+        {
+            clockPhase_ -= 1.0;
+            const double ago = std::min (clockPhase_ / step, 1.0 - 1e-12); // the tick fell between two samples
+            const double delay = ago + kSampleDelayS * rate_;
+            const double whole = std::floor (delay);
+            sampleAt_ = static_cast<int> (whole) - (ReadPoint::kPoints / 2 - 1);
+            lagrangeWeights<ReadPoint::kPoints> (delay - whole, sampleWeights_);
+            edgeAge_ = ago * edgeStep_;
+        }
+    }
+    else if (mode_ == Mode::Diffuse && keep_ < 1.0)
+    {
+        for (std::size_t i = 0; i < taps_.size(); ++i)
+        {
+            const double length = lengths_[i].value();
+            double swing = 0.0;
+            if (wobble_.value() > 0.0)
+                swing = wobble_.value() * std::min (samplesIn (WornChannel::kStageSwingMs, rate_), kSwingOfStage * length)
+                        * std::sin (2.0 * std::numbers::pi * (turn_ + 0.25 * static_cast<double> (i)));
+            taps_[i] = ReadPoint::at (std::max (static_cast<double> (DelayLine::kMargin), length + swing));
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------- one channel each
+
+void WornChannel::prepare (double internalRate)
+{
+    for (auto& stage : stages_)
+        stage.prepare (static_cast<int> (std::ceil (samplesIn (kLongestStageMs + kStageSwingMs, internalRate))) + 1);
+    reset();
+}
+
+void WornChannel::reset() noexcept
+{
+    level_ = power_ = held_ = 0.0;
+    bucketHigh_.reset();
+    bucketLow_.reset();
+    emphasis_.reset();
+    deemphasis_.reset();
+    tapeLow_.reset();
+    tapeHigh_.reset();
+    tapeBump_.reset();
+    steep_.reset();
+    leaky_.reset();
+    rebuilt_.reset();
+    raised_ = 0.0;
+    past_.fill (0.0);
+    newest_ = 0;
+    edges_.fill ({});
+    nextEdge_ = 0;
+    for (auto& stage : stages_)
+        stage.reset();
+    diffuseHigh_.reset();
+}
+
+double WornChannel::process (double x, const WornShape& s) noexcept
+{
+    switch (s.mode_)
+    {
+        case Mode::Clean: break;
+        case Mode::Bucket: return bucket (x, s);
+        case Mode::Tape: return tape (x, s);
+        case Mode::Digital: return digital (x, s);
+        case Mode::Diffuse: return diffuse (x, s);
+    }
+    return x;
+}
+
+// Hiss that follows the sound. Its power is a fixed share of the sound's own mean power, which the stage gives up:
+// a pass never adds energy. None under -80 dBFS.
+double WornChannel::withHiss (double x, double noise, const WornShape& s) noexcept
+{
+    power_ += s.followed_ * (x * x - power_);
+    const double level = std::sqrt (power_) - kSilence;
+    return level > 0.0 ? s.hissRoom_ * (x + s.hiss_ * level * kLinearNoiseScale * noise) : s.hissRoom_ * x;
+}
+
+// Compression 2:1, circuit, expansion 1:2: a quiet sound meets the circuit as if it were louder. Both gains apply at
+// the same instant, with the filter after them. With the filter in between, it would hold the sound while the gain
+// moves, and every attack would come out louder than it went in: the loop would grow at 100 %.
+double WornChannel::bucket (double x, const WornShape& s) noexcept
+{
+    level_ = std::max (std::abs (x), level_ * s.levelFall_);
+    const double gain = std::sqrt (std::max (level_, kSilence) / kBucketNominal);
+    x = gain * saturate (x / gain, x > 0.0 ? s.push_ : kBucketLean * s.push_);
+    x = bucketLow_.process (bucketHigh_.process (x, s.bucketHigh_), s.bucketLow_);
+    return withHiss (x, s.bucketHiss_.linear(), s);
+}
+
+double WornChannel::tape (double x, const WornShape& s) noexcept
+{
+    // Highs saturate first. Written as what the saturation takes away, so that Drive 0 leaves the input as it is.
+    // Taken from its primitive between two samples: the raised highs would fold otherwise.
+    const double raised = x + (kTapeEmphasis - 1.0) * emphasis_.process (x, s.emphasis_);
+    double taken = 0.0;
+    if (s.push_ >= 1e-6)
+    {
+        const double area = areaTaken (raised, s.push_), step = raised - raised_;
+        const double middle = 0.5 * (raised + raised_);
+        // The area of the previous sample is taken again under today's push, which may have moved.
+        taken = std::abs (step) < 1e-5 ? saturate (middle, s.push_) - middle : (area - areaTaken (raised_, s.push_)) / step;
+    }
+    raised_ = raised;
+    x += taken - (1.0 - 1.0 / kTapeEmphasis) * deemphasis_.process (taken, s.deemphasis_);
+
+    x = tapeLow_.process (x, s.tapeLow_);
+    x = tapeHigh_.process (x, s.tapeHigh_);
+    x = tapeBump_.process (x, s.tapeBump_);
+    return s.loss_ * withHiss (x, s.tapeHiss_.linear(), s);
+}
+
+double WornChannel::digital (double x, const WornShape& s) noexcept
+{
+    x = clipConverter (x, s.push_);
+    const double steep = steep_.process (x, s.steep_), gentle = leaky_.process (x, s.leaky_);
+    newest_ = newest_ == 0 ? kPast - 1 : newest_ - 1;
+    past_[static_cast<std::size_t> (newest_)] = s.foldRoom_ * (steep + s.leak_ * (gentle - steep));
+
+    for (auto& e : edges_)
+        e.age += s.edgeStep_;
+    if (s.tick_)
+    {
+        double sample = 0.0;
+        for (int i = 0; i < ReadPoint::kPoints; ++i)
+            sample += s.sampleWeights_[static_cast<std::size_t> (i)] * past_[static_cast<std::size_t> ((newest_ + s.sampleAt_ + i) % kPast)];
+        sample = quantise (sample, s.quantum_);
+        edges_[static_cast<std::size_t> (nextEdge_)] = { sample - held_, s.edgeAge_ };
+        nextEdge_ = (nextEdge_ + 1) % kEdges;
+        held_ = sample;
+    }
+    double y = held_;
+    for (const auto& e : edges_)
+        if (e.age < kEdgeWidth)
+            y -= e.height * (1.0 - edge (e.age));
+    const double rebuilt = rebuilt_.process (y, s.steep_);
+    return rebuilt + s.edges_ * (y - rebuilt);
+}
+
+// Schroeder all-passes. `keep` of the sound goes through at once: the attack stays on the beat.
+double WornChannel::diffuse (double x, const WornShape& s) noexcept
+{
+    x = saturate (x, s.push_);
+    if (s.keep_ < 1.0)
+    {
+        for (std::size_t i = 0; i < stages_.size(); ++i)
+        {
+            const double late = stages_[i].read (s.taps_[i]);
+            const double v = x - s.keep_ * late;
+            stages_[i].write (static_cast<float> (v));
+            x = s.keep_ * v + late;
+        }
+    }
+    else
+        for (auto& stage : stages_)
+            stage.write (static_cast<float> (x));
+    return diffuseHigh_.process (x, s.diffuseHigh_);
+}
+
+} // namespace converse

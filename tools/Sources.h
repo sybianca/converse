@@ -11,10 +11,10 @@ namespace converse::tools
 {
 
 // Phrase: a short synth phrase with silences. Snare: one isolated hit. Drums: a kick, snare and hat loop.
-// Pad: a slow stereo chord.
-enum class Source { Phrase, Snare, Drums, Pad };
+// Pad: a slow stereo chord. Pluck: a bright phrase of short plucked notes, in two gestures.
+enum class Source { Phrase, Snare, Drums, Pad, Pluck };
 
-std::optional<Source> sourceFromName (std::string_view name); // "phrase", "snare", "drums", "pad"
+std::optional<Source> sourceFromName (std::string_view name); // "phrase", "snare", "drums", "pad", "pluck"
 double defaultSeconds (Source) noexcept;
 
 // Stereo, peak at -6 dBFS. The same call always gives the same samples. Everything is band-limited under

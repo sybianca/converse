@@ -2,6 +2,7 @@
 #include "EchoLoop.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace converse
@@ -13,7 +14,7 @@ constexpr std::uint32_t kCoefficientPeriod = 16; // internal samples between two
 constexpr double kDcCornerHz = 5.0;
 
 constexpr double kDrivePushDb = 30.0;     // at Drive 100 %
-constexpr double kDriveMakeupShare = 0.5; // of the push, given back after the loop
+constexpr std::array kDriveMakeupShare { 0.5, 0.5, 0.5, 0.5, 0.5 }; // of the push, given back after the loop, for each mode
 
 // Wear in Clean: one pole on each side, sliding towards the middle.
 constexpr double kWearLowFromHz = 10.0, kWearLowToHz = 220.0;
@@ -31,9 +32,9 @@ double blend (double x, Filter& filter, const Shape& shape, double amount) noexc
 }
 } // namespace
 
-double driveMakeup (double drive) noexcept
+double driveMakeup (Mode mode, double drive) noexcept
 {
-    return std::pow (10.0, kDriveMakeupShare * kDrivePushDb * drive / 20.0);
+    return std::pow (10.0, kDriveMakeupShare[static_cast<std::size_t> (mode)] * kDrivePushDb * drive / 20.0);
 }
 
 void EchoLoop::Cutoff::set (double hz, int ramp) noexcept
@@ -71,6 +72,7 @@ void EchoLoop::Channel::clearFilters() noexcept
     highCut.reset();
     wearLow.reset();
     wearHigh.reset();
+    worn.reset();
     dc.reset();
 }
 
@@ -79,16 +81,18 @@ void EchoLoop::prepare (double hostRate, double longestTimeMs)
     factor_ = Converter::factorFor (hostRate);
     rate_ = hostRate * factor_;
     rampLength_ = std::max (1, static_cast<int> (std::lround (kRampMs * rate_ / 1000.0)));
-    const int longest = static_cast<int> (std::ceil ((longestTimeMs + HeadPath::kDriftMs) * rate_ / 1000.0));
+    const int longest = static_cast<int> (std::ceil ((longestTimeMs + HeadPath::kLongestSwingMs) * rate_ / 1000.0));
     for (auto& channel : channels_)
     {
         channel.converter.prepare (factor_);
         channel.line.prepare (longest);
+        channel.worn.prepare (rate_);
         channel.dc.prepare (rate_, kDcCornerHz);
     }
     const int headStart = channels_[0].converter.roundTripLatency() * factor_;
     headStart_ = headStart;
     path_.prepare (rate_, headStart);
+    worn_.prepare (rate_, 0.5 * headStart);
 }
 
 void EchoLoop::reset() noexcept
@@ -104,12 +108,26 @@ void EchoLoop::reset() noexcept
     for (auto* cutoff : { &lowCut_, &highCut_, &wearLow_, &wearHigh_ })
         cutoff->reset();
     path_.reset();
+    worn_.reset();
     tick_ = 0;
     updateCoefficients();
 }
 
 void EchoLoop::set (const Settings& s) noexcept
 {
+    if (s.mode != mode_)
+    {
+        // The line keeps its content. The crossfade between two chains comes with CNVS-22.
+        mode_ = s.mode;
+        for (auto& channel : channels_)
+        {
+            channel.wearLow.reset();
+            channel.wearHigh.reset();
+            channel.worn.reset();
+        }
+    }
+    worn_.set (s.mode, s.wear, s.wobble, s.timeMs);
+    path_.setMode (s.mode);
     path_.setTimeMs (s.timeMs);
     path_.setWobble (s.wobble);
     feedback_.setTarget (s.feedback, rampLength_);
@@ -141,8 +159,10 @@ void EchoLoop::advanceControls() noexcept
         moved = cutoff->advance() || moved;
     stale_ = stale_ || moved;
     // Counted from reset(), not from the block, so that the block size changes nothing.
-    if (stale_ && tick_ % kCoefficientPeriod == 0)
+    const bool refresh = tick_ % kCoefficientPeriod == 0;
+    if (stale_ && refresh)
         updateCoefficients();
+    worn_.advance (push_, refresh);
     ++tick_;
 }
 
@@ -177,9 +197,12 @@ float EchoLoop::pass (Channel& c, double x) noexcept
     else
         c.highCut.reset();
 
-    x = saturate (x, push_);
+    if (mode_ != Mode::Clean)
+        x = c.worn.process (x, worn_);
+    else
+        x = saturate (x, push_);
 
-    if (wearLow_.active())
+    if (mode_ == Mode::Clean && wearLow_.active())
     {
         x = blend (x, c.wearLow, wearLowShape_, wearLow_.amount.value());
         x = blend (x, c.wearHigh, wearHighShape_, wearHigh_.amount.value());
@@ -208,7 +231,7 @@ void EchoLoop::process (const float* in, float* out, int channels) noexcept
         advanceControls();
         path_.advance();
         const Heads output = aim (path_.now(), headStart_);
-        const Heads loop = aim (path_.late(), 0.0);
+        const Heads loop = aim (path_.late(), worn_.lag());
         for (int ch = 0; ch < channels; ++ch)
         {
             auto& channel = channels_[static_cast<std::size_t> (ch)];

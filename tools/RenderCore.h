@@ -33,7 +33,7 @@ std::pair<params::Id, double> parseSetting (std::string_view text);
 
 // Why this setting cannot be rendered yet, or an empty string. The engine grows step by step (docs/BACKLOG.md),
 // and a render that silently ignored a setting would mislead whoever listens to it.
-std::string whyUnavailable (params::Id, double value);
+std::string whyUnavailable (params::Id);
 
 AudioBuffer render (const AudioBuffer& input, const RenderSettings&);
 

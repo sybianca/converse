@@ -5,6 +5,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numbers>
 
@@ -28,18 +29,19 @@ struct SecondOrderCoefficients
         return c;
     }
 
-    // Butterworth, 12 dB per octave. Poles of the analogue filter, and zeros that give the exact level at 0 Hz
-    // and at the cutoff (M. Vicanek, "Matched Second Order Digital Filters", 2016).
-    static SecondOrderCoefficients lowPass (double cutoffHz, double sampleRate) noexcept
+    // 12 dB per octave, Butterworth unless `q` says otherwise (above 0.5, for the sections of a steeper filter).
+    // Poles of the analogue filter, and zeros that give the exact level at 0 Hz and at the cutoff
+    // (M. Vicanek, "Matched Second Order Digital Filters", 2016).
+    static SecondOrderCoefficients lowPass (double cutoffHz, double sampleRate, double q = 1.0 / std::numbers::sqrt2) noexcept
     {
         const double w = 2.0 * std::numbers::pi * cutoffHz / sampleRate;
-        const double decay = std::exp (-w / std::numbers::sqrt2);
-        const double a1 = -2.0 * decay * std::cos (w / std::numbers::sqrt2);
+        const double decay = std::exp (-w / (2.0 * q));
+        const double a1 = -2.0 * decay * std::cos (w * std::sqrt (1.0 - 1.0 / (4.0 * q * q)));
         const double a2 = decay * decay;
 
         const double atDc = 1.0 + a1 + a2, atNyquist = 1.0 - a1 + a2;
         const double s = std::sin (0.5 * w), p1 = s * s, p0 = 1.0 - p1, p2 = 4.0 * p0 * p1;
-        const double powerAtCutoff = 0.5 * (atDc * atDc * p0 + atNyquist * atNyquist * p1 - 4.0 * a2 * p2);
+        const double powerAtCutoff = q * q * (atDc * atDc * p0 + atNyquist * atNyquist * p1 - 4.0 * a2 * p2);
         const double root0 = atDc;
         const double root1 = std::sqrt (std::max (0.0, (powerAtCutoff - atDc * atDc * p0) / p1));
         const double b0 = 0.5 * (root0 + root1), b1 = root0 - b0;
@@ -51,6 +53,32 @@ struct SecondOrderCoefficients
         c.low = 1.0; // (b0 + b1) d / (4 g^2)
         c.high = (b0 - b1) * d / 4.0;
         c.band = b0 * d / (2.0 * c.g);
+        c.finish();
+        return c;
+    }
+
+    // The same poles by the bilinear transform. Its highs fall faster near Nyquist, but it delays the sound by the same
+    // time at every sample rate, where the matched form adds a fraction of a sample. Digital needs that: its clock
+    // must cut the same wave at the same place.
+    static SecondOrderCoefficients evenLowPass (double cutoffHz, double sampleRate, double q = 1.0 / std::numbers::sqrt2) noexcept
+    {
+        SecondOrderCoefficients c;
+        c.g = std::tan (std::numbers::pi * cutoffHz / sampleRate);
+        c.k = 1.0 / q;
+        c.low = 1.0;
+        c.high = 0.0;
+        c.finish();
+        return c;
+    }
+
+    // A bell of height `peak` (1 or more), divided by it: 1 at the centre and less elsewhere. The loop only knows losses.
+    static SecondOrderCoefficients bump (double centreHz, double sampleRate, double q, double peak) noexcept
+    {
+        SecondOrderCoefficients c;
+        c.g = std::tan (std::numbers::pi * centreHz / sampleRate);
+        c.k = 1.0 / q;
+        c.low = c.high = 1.0 / peak;
+        c.band = c.k;
         c.finish();
         return c;
     }
@@ -76,6 +104,44 @@ public:
 
 private:
     double s1_ = 0.0, s2_ = 0.0;
+};
+
+// Butterworth low-pass of order 2 * Sections, one section after the other. `Even`: see evenLowPass.
+template <int Sections, bool Even = false>
+struct SteepLowPass
+{
+    struct Coefficients
+    {
+        std::array<SecondOrderCoefficients, Sections> sections;
+
+        static Coefficients at (double cutoffHz, double sampleRate) noexcept
+        {
+            Coefficients c;
+            for (int i = 0; i < Sections; ++i) // the most resonant section comes last
+            {
+                const double angle = std::numbers::pi * (2.0 * (Sections - 1 - i) + 1.0) / (4.0 * Sections);
+                const double q = 0.5 / std::sin (angle);
+                c.sections[static_cast<std::size_t> (i)] = Even ? SecondOrderCoefficients::evenLowPass (cutoffHz, sampleRate, q)
+                                                                : SecondOrderCoefficients::lowPass (cutoffHz, sampleRate, q);
+            }
+            return c;
+        }
+    };
+
+    std::array<SecondOrderFilter, Sections> filters;
+
+    void reset() noexcept
+    {
+        for (auto& f : filters)
+            f.reset();
+    }
+
+    double process (double x, const Coefficients& c) noexcept
+    {
+        for (std::size_t i = 0; i < filters.size(); ++i)
+            x = filters[i].process (x, c.sections[i]);
+        return x;
+    }
 };
 
 // One pole, 6 dB per octave.

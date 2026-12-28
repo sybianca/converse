@@ -20,7 +20,7 @@ using namespace converse::tools;
 constexpr double kDefaultRateHz = 48000.0;
 
 constexpr std::string_view kUsage =
-    "Usage: converse-sources <phrase|snare|drums|pad|all> <output.wav | directory for all>\n"
+    "Usage: converse-sources <phrase|snare|drums|pad|pluck|all> <output.wav | directory for all>\n"
     "                        [--rate 48000] [--seconds N] [--format float32|pcm24|pcm16]\n";
 
 double parseNumber (const std::string& option, const std::string& text)
@@ -92,14 +92,14 @@ void run (const std::vector<std::string>& args)
     {
         const std::filesystem::path directory (positional[1]);
         std::filesystem::create_directories (directory);
-        for (const std::string name : { "phrase", "snare", "drums", "pad" })
+        for (const std::string name : { "phrase", "snare", "drums", "pad", "pluck" })
             write (*sourceFromName (name), directory / (name + ".wav"));
         return;
     }
 
     const auto source = sourceFromName (positional[0]);
     if (! source)
-        throw std::invalid_argument ("unknown source '" + positional[0] + "' (phrase, snare, drums, pad or all)");
+        throw std::invalid_argument ("unknown source '" + positional[0] + "' (phrase, snare, drums, pad, pluck or all)");
     write (*source, positional[1]);
 }
 

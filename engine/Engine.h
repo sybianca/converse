@@ -47,7 +47,7 @@ private:
     double sampleRate_ = 48000.0;
     double bpm_ = tempo::kDefaultBpm;
     int rampLength_ = 1;
-    EchoLoop loop_;  // Clean only until CNVS-12: the other modes sound like it
+    EchoLoop loop_;
     std::array<DcBlocker, 2> effectDc_; // the clip that ends each pass can rectify a lopsided wave (docs/adr/0002)
     Ramp inputGate_; // input of the loop, closed by Bypass
     Ramp makeup_;    // level that Drive takes in the loop, given back here

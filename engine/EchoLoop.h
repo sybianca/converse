@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The echo: conversions, two heads on one line per channel, and everything that wears the sound at each pass.
-// Order of a pass: input + return, Low cut, High cut, Drive, Wear, DC blocker, soft clip, line.
+// Order of a pass: input + return, Low cut, High cut, what the mode does (Drive, Wear), DC blocker, soft clip, line.
 // Every stage has a small-signal gain of 1 at most, so 100 % of Feedback is the exact limit.
 #pragma once
 
@@ -13,6 +13,7 @@
 #include "HeadPath.h"
 #include "LoopFilters.h"
 #include "Ramp.h"
+#include "WornModes.h"
 
 namespace converse
 {
@@ -24,6 +25,7 @@ public:
 
     struct Settings
     {
+        Mode mode = Mode::Clean;
         double timeMs = 375.0;
         double feedback = 0.0; // linear gain
         double drive = 0.0, wear = 0.0, wobble = 0.0; // 0 to 1
@@ -56,6 +58,7 @@ private:
         DelayLine line;
         SecondOrderFilter lowCut, highCut;
         FirstOrderFilter wearLow, wearHigh;
+        WornChannel worn;
         DcBlocker dc;
         void clearFilters() noexcept;
     };
@@ -73,6 +76,8 @@ private:
     float pass (Channel&, double x) noexcept;
 
     std::array<Channel, kChannels> channels_;
+    Mode mode_ = Mode::Clean;
+    WornShape worn_;
     HeadPath path_;
     double rate_ = 96000.0; // internal
     int factor_ = 2;
@@ -89,6 +94,6 @@ private:
 };
 
 // Level given back after the loop for what Drive takes from it. A fixed function of the setting: nothing learns.
-double driveMakeup (double drive) noexcept;
+double driveMakeup (Mode, double drive) noexcept;
 
 } // namespace converse
