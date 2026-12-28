@@ -51,7 +51,9 @@ L’étage de 40 ms de Diffuse demande Time à 1,3 s environ. En dessous, les é
 - Changer de mode en cours de jeu est immédiat, sans fondu entre les chaînes : CNVS-22.
 - Les tirages sont les mêmes à gauche et à droite : Wide viendra avec CNVS-20.
 
-## Essai : Digital moins sourd (branche `trial/digital-aligned`), à écouter
+## Digital moins sourd
+
+**Retenu par l’utilisateur le 28 décembre 2026, après écoute à l’aveugle, avec la nouvelle méthode de R11.**
 
 L’écoute de CNVS-15 a jugé Digital « sourd » et « étouffé ». Cause mesurée : deux fois, ce mode ajoutait deux chemins qui n’avaient pas le même retard, et ils s’annulaient en partie.
 
@@ -59,7 +61,7 @@ L’écoute de CNVS-15 a jugé Digital « sourd » et « étouffé ». Cause mes
 | --- | --- | --- | --- | --- |
 | Wear 20, avant (marches brutes et lissées) | 0,7 dB | 1,5 | 4,6 | 15,4 |
 | Wear 55, avant (filtre raide et filtre doux) | 1,6 | 3,4 | 7,5 | 3,3 |
-| Wear 55, essai | 0,5 | 1,0 | 2,5 | 5,8 |
+| Wear 55, retenu | 0,5 | 1,0 | 2,5 | 5,8 |
 
 **Marches de l’horloge.** Alignées entièrement. À Wear 20, la perte à 2 kHz passe de 4,6 à 0,4 dB.
 
@@ -67,6 +69,6 @@ L’écoute de CNVS-15 a jugé Digital « sourd » et « étouffé ». Cause mes
 
 **Piste écartée.** Amincir le grave avec Wear passait tous les tests, mais éteignait l’écho à Wear 100 (−86 dBFS à la cinquième répétition). R11 comparait alors deux silences. R03 et R11 refusent maintenant une répétition sous −60 LUFS.
 
-**R11 en Digital se mesure sur huit prises.** À Wear 100, la troncature à 6 bits rend une prise unique imprévisible : à fréquence identique, 0,05 dB de moins à l’entrée change une bande de 0,8 à 2,7 dB, avec l’ancien Digital comme avec l’essai. Le test moyenne donc huit niveaux d’entrée espacés de 0,05 dB. **Le seuil de 1 dB ne change pas, mais la méthode change : à accepter avec l’essai.** Résultat : 0,9 dB au pire.
+**R11 en Digital se mesure sur huit prises.** À Wear 100, la troncature à 6 bits rend une prise unique imprévisible : à fréquence identique, 0,05 dB de moins à l’entrée change une bande de 0,8 à 2,7 dB, avec l’ancien Digital comme avec le nouveau. Le test moyenne donc huit niveaux d’entrée espacés de 0,05 dB. **Le seuil de 1 dB ne change pas ; le changement de méthode est accepté.** Résultat : 0,9 dB au pire.
 
 Au-dessus de 112 % de Feedback, rien ne change ou presque : le filtre doux y était déjà retiré. Écoute : `tools/render-samples.mjs digital`, ancien Digital au commit `5bbb8a4`.

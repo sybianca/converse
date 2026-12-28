@@ -157,7 +157,7 @@ Sauf mention, 48 kHz, blocs de 128, Mix 100 %, ducking à 0. Les seuils repris d
 | R08 | Automation sans clic | Sinus 220,25 Hz à −12 dBFS, balayages et 8 sauts par seconde de chaque réglage continu | Énergie au-dessus de 5 kHz, comparée aux deux réglages tenus | Sous −70 dBFS (C) en Clean, Drive et Wear 0 ; au plus +3 dB ailleurs |
 | R09 | Time bouge selon le mode | Sinus 440 Hz, Time de 375 à 250 ms | Hauteur instantanée | Clean, Diffuse : ±5 cents. Bucket : retour en moins de 300 ms. Tape : 0,4 à 1,5 s. Digital : au moins 3 paliers. Aucune rupture de phase |
 | R10 | Modes en rafale | Nappe, un changement toutes les 20 ms pendant 10 s | Saut maximal entre échantillons, sonie avant et après | Au plus 1,5 fois le pire mode tenu, plus 0,002 (C) ; contenu de la ligne conservé |
-| R11 | Même son à toute fréquence | Phrase rééchantillonnée, 44,1 à 192 kHz, chaque mode, Wear 100 % | Tiers d’octave de 50 Hz à 10 kHz, répétitions 1 et 5 | Écart de 1 dB au plus |
+| R11 | Même son à toute fréquence | Phrase rééchantillonnée, 44,1 à 192 kHz, chaque mode, Wear 100 % ; en Digital, moyenne de huit prises à 0,05 dB d’écart | Tiers d’octave de 50 Hz à 10 kHz, répétitions 1 et 5 | Écart de 1 dB au plus |
 | R12 | Repliement non demandé | Sinus à 5 et 9 kHz, −12 dBFS, Drive 50 %, hors Digital | Plus forte raie non harmonique | Sous −60 dBc à la première répétition |
 | R13 | Repliement voulu | Même sinus, Digital, Wear 0 puis 60 % | Raies repliées | Wear 0 : sous −60 dBc, seul le grain de quantification reste. Wear 60 % : mêmes fréquences à 44,1 et 192 kHz, à 1 Hz près |
 | R14 | Loop s’accumule, Post non | Phrase, chaque effet, réglages par défaut | Écart avec le rendu sans Motion, répétitions 1 et 5 | Loop : au moins doublé. Post : à 20 % près |
