@@ -35,14 +35,14 @@ public:
 private:
     friend class WornChannel;
     void updateCoefficients() noexcept;
-    void updateLengths (bool jump) noexcept;
+    void updateLengths (int glide) noexcept; // 0: at once
 
     Mode mode_ = Mode::Clean;
     double rate_ = 96000.0, inputDelay_ = 0.0;
     double timeMs_ = 375.0;
     double push_ = 0.0; // Drive as a gain minus 1
     LinearRamp<double> wear_, wobble_;
-    int rampLength_ = 1, glideLength_ = 1;
+    int rampLength_ = 1, glideLength_ = 1, slowGlideLength_ = 1;
     bool stale_ = true;
 
     // Bucket

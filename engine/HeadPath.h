@@ -16,15 +16,28 @@
 namespace converse
 {
 
-// Time crossfades between two heads, in every mode until CNVS-13. Wobble moves them, each mode in its own way.
+// When Time moves, Clean and Diffuse crossfade between two still heads. The others move one head, which bends the
+// pitch: Bucket slides at once, Tape has inertia, Digital holds a speed, then takes another.
+// Wobble moves the heads too, each mode in its own way.
 class HeadPath
 {
 public:
     static constexpr double kFadeMs = 50.0;
+    static constexpr double kSlideMs = 16.0;          // Bucket: time constant
+    static constexpr double kSlideEaseMs = 3.0;       // and how its speed settles, twice over
+    static constexpr double kInertiaMs = 100.0;       // Tape: both time constants, 90 % of the way in 390 ms
+    static constexpr double kStepMs = 40.0;           // Digital: one speed per step
+    static constexpr double kStepEaseMs = 4.0;        // from one speed to the next
+    static constexpr double kStepShare = 0.5;         // each step covers this share of what is left
+    static constexpr double kLastStepMs = 1.0;        // under this distance, one step ends the move
+    // Delay lost or gained per second, so reading speeds of 1.5, or 2 for Tape, and 1/4. Faster, the harmonics that the
+    // loop adds climb by two octaves at each pass and end up as a burst of highs (R08, docs/adr/0004).
+    static constexpr double kFastest = 0.52, kFastestTape = 1.0, kSlowest = 0.75;
+    static constexpr double kCreep = 1.0e-4;          // 0.2 cent: the end of a slide, so that it lands on its target
     static constexpr double kDriftHz = 0.15;
     static constexpr double kDriftMs = 5.0;           // at Wobble 100 %: 8 cents at most
     static constexpr double kBucketHz = 0.8, kBucketMs = 3.4;    // a regular swing: 30 cents
-    static constexpr double kWowClockHz = 3.0, kWowMs = 7.0;      // Tape: slow and irregular, under 1.5 Hz
+    static constexpr double kWowClockHz = 3.0, kWowMs = 4.4;      // Tape: slow and irregular, under 1.5 Hz
     static constexpr double kFlutterClockHz = 20.0, kFlutterMs = 0.37;
     static constexpr double kJitterClockHz = 12.0, kJitterMs = 1.2; // Digital: the speed holds, then jumps
     static constexpr double kLongestSwingMs = kWowMs + kFlutterMs;
@@ -43,6 +56,8 @@ public:
         rate_ = internalRate;
         lag_ = lag;
         fadeLength_ = std::max (1, static_cast<int> (std::lround (kFadeMs * internalRate / 1000.0)));
+        stepEase_ = std::max (1, static_cast<int> (std::lround (kStepEaseMs * internalRate / 1000.0)));
+        stepLength_ = std::max (1, static_cast<int> (std::lround (kStepMs * internalRate / 1000.0)));
         driftRamp_ = std::max (1, static_cast<int> (std::lround (kDriftRampMs * internalRate / 1000.0)));
     }
 
@@ -50,7 +65,8 @@ public:
     {
         from_ = to_ = wanted_;
         fromMode_ = toMode_ = wantedMode_;
-        fadeLeft_ = 0;
+        fadeLeft_ = stepLeft_ = 0;
+        speed_ = eased_ = 0.0;
         drift_.reset (drift_.target());
         phase_ = 0.0;
         bucketPhase_ = -0.5 * lag_ * kBucketHz / rate_;
@@ -70,14 +86,19 @@ public:
     {
         if (fadeLeft_ > 0)
             --fadeLeft_;
-        else if (wanted_ != to_ || wantedMode_ != toMode_)
+        else if (wantedMode_ != toMode_ || (! slides (toMode_) && wanted_ != to_))
         {
             from_ = to_;
             fromMode_ = toMode_;
             toMode_ = wantedMode_;
-            to_ = wanted_;
+            speed_ = eased_ = 0.0;
+            stepLeft_ = 0;
+            if (! slides (toMode_))
+                to_ = wanted_;
             fadeLeft_ = fadeLength_;
         }
+        if (slides (toMode_))
+            slide();
         drift_.next();
         phase_ += kDriftHz / rate_;
         if (phase_ >= 1.0)
@@ -100,6 +121,56 @@ private:
     {
         const int size = static_cast<int> (past_.size());
         return past_[static_cast<std::size_t> ((write_ - steps + size) % size)];
+    }
+
+    static constexpr bool slides (Mode mode) noexcept { return mode == Mode::Bucket || mode == Mode::Tape || mode == Mode::Digital; }
+
+    // One sample of the move towards `wanted_`. speed_: change of the delay, in samples per sample.
+    void slide() noexcept
+    {
+        const double left = wanted_ - to_;
+        if (left == 0.0 && speed_ == 0.0 && stepLeft_ == 0)
+            return;
+        const double fastest = toMode_ == Mode::Tape ? kFastestTape : kFastest;
+        const auto limit = [fastest] (double speed) { return std::clamp (speed, -fastest, kSlowest); };
+        const double sample = 1000.0 / rate_; // ms
+        if (toMode_ == Mode::Digital)
+        {
+            if (stepLeft_ == 0)
+            {
+                if (std::abs (left) < 0.01 && std::abs (speed_) < kCreep)
+                {
+                    to_ = wanted_;
+                    speed_ = 0.0;
+                    return;
+                }
+                // The ease keeps part of the last speed: the new one makes up for it.
+                const double share = std::abs (left) * sample <= kLastStepMs ? 1.0 : kStepShare;
+                eased_ = speed_;
+                speed_ = limit ((share * left - 0.5 * stepEase_ * eased_) / (stepLength_ - 0.5 * stepEase_));
+                stepLeft_ = stepLength_;
+            }
+            const double progress = std::min (1.0, (stepLength_ - stepLeft_ + 0.5) / stepEase_);
+            to_ += eased_ + progress * (speed_ - eased_);
+            --stepLeft_;
+            return;
+        }
+        if (toMode_ == Mode::Bucket)
+        {
+            eased_ += (limit (left * sample / kSlideMs) - eased_) * sample / kSlideEaseMs;
+            speed_ += (eased_ - speed_) * sample / kSlideEaseMs;
+        }
+        else
+            speed_ = limit (speed_ + sample / kInertiaMs * (left * sample / kInertiaMs - 2.0 * speed_));
+        const double step = std::abs (speed_) < kCreep ? std::copysign (kCreep, left) : speed_;
+        // Close and slow: land. A whole sample again, where the head loses no highs.
+        if (std::abs (left) <= std::abs (step) && std::abs (step) < 10.0 * kCreep)
+        {
+            to_ = wanted_;
+            speed_ = eased_ = 0.0;
+        }
+        else
+            to_ += step;
     }
 
     static constexpr double longestSwingMs (Mode mode) noexcept
@@ -149,6 +220,8 @@ private:
     double rate_ = 96000.0;
     int lag_ = 0;
     int fadeLength_ = 1, fadeLeft_ = 0, driftRamp_ = 1;
+    int stepLength_ = 1, stepEase_ = 1, stepLeft_ = 0;
+    double speed_ = 0.0, eased_ = 0.0;
     double wanted_ = 0.0, from_ = 0.0, to_ = 0.0;
     Mode wantedMode_ = Mode::Clean, fromMode_ = Mode::Clean, toMode_ = Mode::Clean;
     double phase_ = 0.0, bucketPhase_ = 0.0; // turns

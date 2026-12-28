@@ -1,6 +1,6 @@
 # ADR 0003 : Bucket, Tape, Digital et Diffuse
 
-Statut : acceptée le 28 décembre 2026 (CNVS-12). **Les valeurs sonores restent des hypothèses à écouter.** Clean n’a pas changé d’un bit depuis son écoute.
+Statut : acceptée le 28 décembre 2026 (CNVS-12). Bucket et Tape ajustés après écoute : [ADR 0004](0004-mouvement-de-time.md). **Les valeurs sonores restent des hypothèses à écouter.** Clean n’a pas changé d’un bit depuis son écoute.
 
 ## Écarts avec ARCHITECTURE
 
@@ -49,5 +49,4 @@ L’étage de 40 ms de Diffuse demande Time à 1,3 s environ. En dessous, les é
 ## Ce qui manque encore
 
 - Changer de mode en cours de jeu est immédiat, sans fondu entre les chaînes : CNVS-22.
-- Time bouge partout comme en Clean : CNVS-13.
 - Les tirages sont les mêmes à gauche et à droite : Wide viendra avec CNVS-20.

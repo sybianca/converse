@@ -92,5 +92,47 @@ const cnvs12 = {
     ],
 };
 
-export const listeningSets = { 'cnvs-11': cnvs11, 'cnvs-12': cnvs12 };
-export const latestSet = 'cnvs-12';
+// Two renders of the same settings: the engine of the last listening session, then this one.
+const beforeAndAfter = (source, name, title, seconds, tail, settings) => ({
+    source, seconds, name, tail, base: settings,
+    title: `${title} : avant ou après l’ajustement`,
+    question: 'Deux versions du même réglage. Laquelle préfères-tu, et entends-tu vraiment une différence ?',
+    items: [['before', 'Avant (écoute de CNVS-12)', [], { before: true }], ['after', 'Après (CNVS-13)', []]],
+});
+
+// Time follows `at(seconds)`, one value every 5 ms.
+const curve = (from, to, at) => {
+    const steps = [];
+    for (let i = 0; i <= Math.round((to - from) * 200); ++i)
+        steps.push('--at', (from + i / 200).toFixed(3), `time=${at(i / 200).toFixed(3)}`);
+    return steps;
+};
+const kFirstAndFifth = ['time=2000', '--repeats', '1,5'], kOpening = ['time=375', 'feedback=68', 'mix=50'];
+const kPushed = ['time_sync=1/8.', 'feedback=80', 'mix=45', 'drive=60', 'wear=90', 'wobble=70'];
+const moves = (name, title, question, settings) => ({
+    source: 'pad', name, tail: 5, base: [...kOpening, ...settings], title: `Nappe : ${title}`, question, items: eachMode([]),
+});
+
+const cnvs13 = {
+    title: 'Converse · CNVS-13, le mouvement de Time',
+    intro: 'Dix groupes, à écouter dans l’ordre. Les six premiers comparent deux versions d’un même mode. Les quatre derniers font bouger Time dans les cinq modes. La référence est la source sans écho.',
+    groups: [
+        beforeAndAfter('pluck', 'bucket-1-5', 'Bucket, phrase brillante, répétitions 1 puis 5', 1.5, 0, ['mode=Bucket', ...kFirstAndFifth]),
+        beforeAndAfter('phrase', 'bucket-opening', 'Bucket, réglages d’ouverture', undefined, 5, ['mode=Bucket', ...kOpening]),
+        beforeAndAfter('drums', 'bucket-pushed', 'Bucket poussé', undefined, 5, ['mode=Bucket', ...kPushed]),
+        beforeAndAfter('pluck', 'tape-1-5', 'Tape, phrase brillante, répétitions 1 puis 5', 1.5, 0, ['mode=Tape', ...kFirstAndFifth]),
+        beforeAndAfter('pad', 'tape-1-5', 'Tape, nappe, répétitions 1 puis 5', 2, 0, ['mode=Tape', ...kFirstAndFifth]),
+        beforeAndAfter('drums', 'tape-pushed', 'Tape poussé', undefined, 5, ['mode=Tape', ...kPushed]),
+        moves('fast', 'Time saute de 375 à 250 ms à 4 s',
+            'Un geste brusque. Le mouvement a-t-il un caractère propre à chaque extrait ? Entends-tu un clic, un trou ou un souffle aigu ?', ['--at', '4', 'time=250']),
+        moves('slow', 'Time descend lentement de 375 à 250 ms, de 3 à 7 s',
+            'Un geste lent. Le mouvement est-il continu, ou entends-tu des crans ?', curve(3, 7, (t) => 375 * (250 / 375) ** (t / 4))),
+        moves('return', 'Time saute de 375 à 250 ms à 3 s, puis revient à 5 s',
+            'Un aller et retour. La hauteur revient-elle bien à sa place, et le geste donne-t-il envie d’être joué ?', ['--at', '3', 'time=250', '--at', '5', 'time=375']),
+        moves('automation', 'Time ondule sans arrêt entre 375 et 250 ms, un cycle par seconde, à partir de 2 s',
+            'Une automation continue. Lequel est musical, lequel est pénible ?', curve(2, 9, (t) => 312.5 + 62.5 * Math.cos(2 * Math.PI * t))),
+    ],
+};
+
+export const listeningSets = { 'cnvs-11': cnvs11, 'cnvs-12': cnvs12, 'cnvs-13': cnvs13 };
+export const latestSet = 'cnvs-13';

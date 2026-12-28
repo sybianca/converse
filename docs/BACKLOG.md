@@ -20,7 +20,7 @@ Moteur sans JUCE et rendu hors ligne. Aucun travail d’interface avant la fin d
   - **Bucket** « sourd » ou « étouffé » dans trois groupes (3/5 en phrase brillante) : filtre à 2,3 kHz à Wear 55. Avec 1 500 Hz et 450 Hz à Wear 100, il passe à 3 kHz et R03 tient encore (3,02 dB).
   - **Tape** « un peu désaccordé ? » (3/5 en phrase brillante), « tremolo » sur la nappe : à Wobble 35, la hauteur s’écarte de ±9 cents à la première répétition et de −47 à +27 à la cinquième.
   - **Diffuse** : « attaque mangée, pas désagréable », « phasing très marqué » sur la nappe (4/5).
-- [ ] **CNVS-13 Mouvement de Time.** Fondu, glissement, inertie, paliers. *Fin : R09, et R08 pour Time. **Écoute sur nappe : lent, rapide, aller et retour, automation continue.***
+- [x] **CNVS-13 Mouvement de Time.** Fondu, glissement, inertie, paliers. *Fin : R09, et R08 pour Time. **Écoute sur nappe : lent, rapide, aller et retour, automation continue.*** Vitesses réduites et ajustements de Bucket et Tape dans l’[ADR 0004](adr/0004-mouvement-de-time.md). **Écoute attendue avant CNVS-14**, avant et après compris.
 - [ ] **CNVS-14 Motion, Loop contre Post.** Quatre effets, deux positions. *Fin : R07 avec résonance et Feedback au maximum, R14. **Écoute : huit paires Loop et Post à niveau égal.** Dire si un chorus manque vraiment.*
 - [ ] **CNVS-15 Emballement.** Caisse claire, Feedback de 90 à 110 % puis 0. *Fin : R04 dans tous les modes. Reprendre la remarque de CNVS-11 : à 104 %, Clean monte puis se fige. **Écoute : l’approche des 100 % est-elle jouable ?** Sinon revoir les segments de la loi. Vérifier Shift et Pitch au-delà de 100 %.*
 

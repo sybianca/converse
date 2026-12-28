@@ -46,12 +46,12 @@ Ordre commun, à chaque passage : somme de l’entrée et du retour, Low cut, Hi
 | Mode | Chaîne avant l’écriture, dans l’ordre | Wobble | Quand Time bouge |
 | --- | --- | --- | --- |
 | **Clean** | Saturation douce symétrique, puis passe-haut et passe-bas à un pôle selon Wear | Dérive sinusoïdale lente de la tête, 0,15 Hz | Fondu de 50 ms entre deux têtes |
-| **Bucket** | Compression 2:1, écrêtage asymétrique du circuit, expansion 1:2, passe-bas d’ordre 4 lié à l’horloge, souffle | Oscillation régulière de la tête, 0,8 Hz | Glissement, constante de 60 ms |
-| **Tape** | Saturation de bande avec préaccentuation, perte de tête (passe-bas d’ordre 2) et bosse grave, souffle, pertes de niveau brèves | Pleurage (0,5 à 2 Hz) et scintillement (6 à 12 Hz) par bruits filtrés | Glissement du second ordre, 400 ms |
+| **Bucket** | Compression 2:1, écrêtage asymétrique du circuit, expansion 1:2, passe-bas d’ordre 4 lié à l’horloge, souffle | Oscillation régulière de la tête, 0,8 Hz | Glissement, constante de 16 ms, vitesse bornée |
+| **Tape** | Saturation de bande avec préaccentuation, perte de tête (passe-bas d’ordre 2) et bosse grave, souffle, pertes de niveau brèves | Pleurage (0,5 à 2 Hz) et scintillement (6 à 12 Hz) par bruits filtrés | Glissement du second ordre, 90 % du chemin en 400 ms |
 | **Digital** | Écrêtage du convertisseur, passe-bas d’entrée volontairement incomplet, échantillonnage à horloge fixe en Hz (32 kHz à Wear 0), troncature compandée (12 bits à Wear 0) | Gigue par paliers de l’horloge de lecture | Vitesse de lecture tenue par paliers de 40 ms |
 | **Diffuse** | Saturation, puis quatre passe-tout de Schroeder par voie (0,7 à 40 ms selon Wear) | Longueur des passe-tout, en quadrature | Fondu de 50 ms entre deux têtes |
 
-Statut : **à écouter**, valeurs comprises. Réalisé en CNVS-12, valeurs et écarts dans l’[ADR 0003](adr/0003-modes-uses.md).
+Statut : **à écouter**, valeurs comprises. Réalisé en CNVS-12, valeurs et écarts dans l’[ADR 0003](adr/0003-modes-uses.md). Mouvement de Time réalisé en CNVS-13, [ADR 0004](adr/0004-mouvement-de-time.md).
 
 ### Traductions modifiées par rapport au cahier des charges
 
@@ -144,7 +144,7 @@ Sous 20 ms l’oreille entend une note (200 Hz à 5 ms), les écarts de réponse
 ## Changements sans clic
 
 - **Mode.** Les deux chaînes traitent la même somme pendant 60 ms : 10 ms d’amorçage, 50 ms de fondu à gain constant, avant l’écriture. En rafale, seule la dernière destination attend. Une troisième chaîne n’est jamais nécessaire.
-- **Time.** Vitesse de lecture bornée entre ¼ et 4 fois. De 2 000 à 20 ms, un glissement dure alors au moins 0,66 s ; dans l’autre sens, 2,64 s. Les modes à fondu enchaînent les fondus : pas de glissement, mais un effet de crans possible lors d’une automation continue.
+- **Time.** Vitesse de lecture bornée entre ¼ et 1,52 fois (2 fois pour Tape). De 2 000 à 20 ms, un glissement dure alors environ 3,9 s, 2,5 s pour Tape ; dans l’autre sens, 2,7 à 3,1 s. Une lecture à 4 fois, prévue au départ, casse R08 ([ADR 0004](adr/0004-mouvement-de-time.md)). Les modes à fondu enchaînent les fondus : pas de glissement, mais un effet de crans possible lors d’une automation continue.
 - **Stereo.** Fondu de 50 ms sur les gains du croisement.
 - **Réglages continus.** Rampes de 20 ms, en octaves pour les fréquences. Profondeur de Wobble : une seconde, car elle déplace la tête ([ADR 0002](adr/0002-boucle-clean.md)). Traitement interne par tranches de 32 échantillons au plus.
 - **Automation.** JUCE ne transmet pas la position des changements dans le bloc. Ils sont lus en début de bloc puis lissés, comme dans Confine et Contort. À 2 048 échantillons, une automation rapide de Time avance donc par marches de 43 ms, lissées.

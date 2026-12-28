@@ -11,6 +11,7 @@ namespace
 {
 constexpr double kRampMs = 20.0;
 constexpr std::uint32_t kCoefficientPeriod = 16; // internal samples between two updates of a moving filter
+constexpr double kLagOfTime = 0.1; // Diffuse needs half of it at rest; its lag is slower than Time to come down
 constexpr double kDcCornerHz = 5.0;
 
 constexpr double kDrivePushDb = 30.0;     // at Drive 100 %
@@ -166,13 +167,13 @@ void EchoLoop::advanceControls() noexcept
     ++tick_;
 }
 
-EchoLoop::Heads EchoLoop::aim (const HeadPath::Position& p, double advance) noexcept
+EchoLoop::Heads EchoLoop::aim (const HeadPath::Position& p, double advance, double most) noexcept
 {
     Heads heads;
     heads.fade = p.fade;
-    heads.to = ReadPoint::at (p.to - advance);
+    heads.to = ReadPoint::at (p.to - std::min (advance, most * p.to));
     if (p.fade < 1.0)
-        heads.from = ReadPoint::at (p.from - advance);
+        heads.from = ReadPoint::at (p.from - std::min (advance, most * p.from));
     return heads;
 }
 
@@ -230,8 +231,8 @@ void EchoLoop::process (const float* in, float* out, int channels) noexcept
     {
         advanceControls();
         path_.advance();
-        const Heads output = aim (path_.now(), headStart_);
-        const Heads loop = aim (path_.late(), worn_.lag());
+        const Heads output = aim (path_.now(), headStart_, 1.0);
+        const Heads loop = aim (path_.late(), worn_.lag(), kLagOfTime);
         for (int ch = 0; ch < channels; ++ch)
         {
             auto& channel = channels_[static_cast<std::size_t> (ch)];

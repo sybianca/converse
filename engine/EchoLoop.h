@@ -72,7 +72,7 @@ private:
 
     void advanceControls() noexcept;
     void updateCoefficients() noexcept;
-    static Heads aim (const HeadPath::Position&, double advance) noexcept;
+    static Heads aim (const HeadPath::Position&, double advance, double most) noexcept; // `most`: as a share of the delay
     float pass (Channel&, double x) noexcept;
 
     std::array<Channel, kChannels> channels_;

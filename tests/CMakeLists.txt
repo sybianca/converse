@@ -30,7 +30,7 @@ add_test(NAME render_mix_zero_is_the_input
     -DDIR=${CMAKE_CURRENT_BINARY_DIR}/tmp/render -P ${CMAKE_CURRENT_SOURCE_DIR}/check_render.cmake)
 
 converse_add_tests(converse_loop_tests
-  SOURCES engine/LoopFiltersTests.cpp engine/HeadPathTests.cpp engine/EchoTests.cpp engine/StabilityTests.cpp
+  SOURCES engine/LoopFiltersTests.cpp engine/HeadPathTests.cpp engine/TimeMoveTests.cpp engine/EchoTests.cpp engine/StabilityTests.cpp
   LIBS converse_render_core converse_sources)
 
 add_test(NAME spdx_headers

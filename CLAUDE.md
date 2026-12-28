@@ -10,7 +10,7 @@
 Si deux sources se contredisent, ou si une exigence est infaisable, arrête-toi et dis-le. Ne tranche pas en silence.
 
 ## État
-Conception terminée. CNVS-10 à CNVS-12 faits : moteur à cinq modes et outils hors ligne, sans plugin ni interface. Prochaine étape : CNVS-13, après l’écoute des rendus de CNVS-12. Les prototypes sonores passent avant l’interface.
+Conception terminée. CNVS-10 à CNVS-13 faits : moteur à cinq modes, mouvement de Time et outils hors ligne, sans plugin ni interface. Prochaine étape : CNVS-14, après l’écoute des rendus de CNVS-13. Les prototypes sonores passent avant l’interface.
 
 ## Famille
 Confine, Contort et Convect sont en lecture seule. Aucun chemin vers eux dans la compilation. Le code repris est copié avec sa notice et sa révision. Pour le ducking, le code de Confine fait foi, pas sa maquette. Seul écart accepté : Release va jusqu’à 3 000 ms.
@@ -73,4 +73,4 @@ Les chiffres de conception : node tools/design-checks.mjs
 
 ## Compiler et tester
     cmake --preset release && cmake --build --preset release && ctest --preset release
-    node tools/render-listening.mjs     # build/renders/cnvs-12/index.html
+    CONVERSE_BEFORE=<tools d’un build de 13f82ff> node tools/render-listening.mjs     # build/renders/cnvs-13/index.html

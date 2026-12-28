@@ -12,14 +12,16 @@ namespace
 constexpr double kRampMs = 20.0;
 constexpr double kStageGlideMs = 1000.0; // lengths of Diffuse and depth of its movement: faster would bend the pitch
 
+constexpr double kStageFollowMs = 6000.0; // the same lengths when Time alone moves: within 5 cents (R09)
+
 constexpr double kSilence = 1.0e-4;        // -80 dBFS: no hiss under it
 constexpr double kHissRatio = 0.02;        // -34 dB under the signal at Wear 100 %
 constexpr double kLinearNoiseScale = 2.1213203435596424; // brings a linear-interpolated draw to an RMS of 1
 constexpr double kHissFollowMs = 25.0;
 
 // Bucket. The voice is a fourth-order low-pass at 7 kHz.
-constexpr double kBucketHighFromHz = 7000.0, kBucketHighToHz = 900.0;
-constexpr double kBucketLowFromHz = 20.0, kBucketLowToHz = 320.0;
+constexpr double kBucketHighFromHz = 7000.0, kBucketHighToHz = 1500.0;
+constexpr double kBucketLowFromHz = 20.0, kBucketLowToHz = 450.0;
 constexpr double kBucketNominal = 0.1;     // -20 dBFS: the level that the 2:1 compression leaves alone
 constexpr double kBucketFallMs = 40.0;
 constexpr double kBucketLean = 1.6;        // the lower half clips sooner
@@ -27,8 +29,8 @@ constexpr double kBucketHissHz = 14000.0;
 
 // Tape. The voice is a second-order low-pass at 14 kHz and a slight loss under 25 Hz.
 constexpr double kTapeHighFromHz = 14000.0, kTapeHighToHz = 2200.0;
-constexpr double kTapeLowFromHz = 25.0, kTapeLowToHz = 190.0;
-constexpr double kTapeBumpHz = 180.0, kTapeBumpQ = 0.8, kTapeBumpDb = 2.5;
+constexpr double kTapeLowFromHz = 25.0, kTapeLowToHz = 230.0;
+constexpr double kTapeBumpHz = 180.0, kTapeBumpQ = 0.8, kTapeBumpDb = 3.5;
 constexpr double kTapeEmphasis = 2.24, kTapeEmphasisHz = 3000.0; // +7 dB of highs before the saturation, taken back after
 constexpr double kTapeHissHz = 32000.0;
 constexpr double kTapeLossSlotHz = 4.0;    // one loss at most in each slot
@@ -118,6 +120,7 @@ void WornShape::prepare (double internalRate, double inputDelay) noexcept
     inputDelay_ = inputDelay;
     rampLength_ = rampOf (kRampMs, internalRate);
     glideLength_ = rampOf (kStageGlideMs, internalRate);
+    slowGlideLength_ = rampOf (kStageFollowMs, internalRate);
     levelFall_ = std::exp (-1.0 / samplesIn (kBucketFallMs, internalRate));
     followed_ = 1.0 - std::exp (-1.0 / samplesIn (kHissFollowMs, internalRate));
     emphasis_ = FirstOrderCoefficients::highPass (kTapeEmphasisHz, internalRate);
@@ -129,7 +132,7 @@ void WornShape::reset() noexcept
 {
     wear_.reset (wear_.target());
     wobble_.reset (wobble_.target());
-    updateLengths (true);
+    updateLengths (0);
     updateCoefficients();
     // Clocks start when the first input sample arrives, whatever the conversion took: same sound at every rate.
     const auto start = [this] (double hz) { return -(inputDelay_ + 1.0) * hz / rate_; };
@@ -146,14 +149,15 @@ void WornShape::reset() noexcept
 void WornShape::set (Mode mode, double wear, double wobble, double timeMs) noexcept
 {
     stale_ = stale_ || mode != mode_;
+    const bool played = mode != mode_ || wear != wear_.target();
     mode_ = mode;
     timeMs_ = timeMs;
     wear_.setTarget (wear, rampLength_);
     wobble_.setTarget (wobble, glideLength_);
-    updateLengths (false);
+    updateLengths (played ? glideLength_ : slowGlideLength_);
 }
 
-void WornShape::updateLengths (bool jump) noexcept
+void WornShape::updateLengths (int glide) noexcept
 {
     const double wear = wear_.target();
     double total = 0.0;
@@ -166,17 +170,17 @@ void WornShape::updateLengths (bool jump) noexcept
     {
         // Whole samples: a diffuser at rest loses no highs.
         const double samples = std::max (static_cast<double> (DelayLine::kMargin), std::round (samplesIn (ms[i] * share, rate_)));
-        if (jump)
+        if (glide == 0)
             lengths_[i].reset (samples);
         else
-            lengths_[i].setTarget (samples, glideLength_);
+            lengths_[i].setTarget (samples, glide);
         lag += samples;
     }
     lag = mode_ == Mode::Diffuse ? std::round (kHeardLag * lag * fullness (wear)) : 0.0;
-    if (jump)
+    if (glide == 0)
         lag_.reset (lag);
     else
-        lag_.setTarget (lag, glideLength_);
+        lag_.setTarget (lag, glide);
 }
 
 void WornShape::updateCoefficients() noexcept
