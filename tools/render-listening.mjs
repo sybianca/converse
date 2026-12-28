@@ -20,7 +20,7 @@ const out = resolve(process.argv[4] ?? join('build/renders', name));
 const exe = (tool) => join(build, tool + (process.platform === 'win32' ? '.exe' : ''));
 const before = process.env.CONVERSE_BEFORE;
 if (!before && set.groups.some((g) => g.items.some(([, , , options]) => options?.before))) {
-    console.error('set CONVERSE_BEFORE to the tools directory of a build of the previous step (cnvs-13: commit 13f82ff)');
+    console.error('set CONVERSE_BEFORE to the tools directory of a build of the previous step (cnvs-13: commit 13f82ff, cnvs-13-bucket: 5d59476)');
     process.exit(1);
 }
 const renderer = (options) => (options?.before ? join(resolve(before), 'converse-render' + (process.platform === 'win32' ? '.exe' : '')) : exe('converse-render'));

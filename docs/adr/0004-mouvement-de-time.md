@@ -27,11 +27,13 @@ Pour Bucket, la marge est étroite : plus rapide, R08 échoue ; plus lent, le re
 
 Quand Time bouge, les étages changent aussi de longueur, ce qui faisait dévier la hauteur de 21 cents à Wear 55. Ils mettent maintenant 6 s à suivre Time : 3,9 cents (5 au plus). Changer Wear ou de mode garde la vitesse d’avant. L’avance de la tête de boucle est bornée à 10 % de Time.
 
+## Bucket : le départ d’un geste lent
+
+À l’écoute, un geste lent sonnait « cranté ». Le glissement lui-même est lisse, mais il partait trop sec, et la boucle rejoue ce départ à chaque passage : la hauteur montait en escalier, d’environ 60 cents par répétition. L’inertie de Tape l’arrondit déjà.
+
+La constante de Bucket dépend maintenant du chemin à parcourir : 80 ms sous 4 ms d’écart, 16 ms au-delà de 12 ms, valeur intermédiaire entre les deux. Un geste lent part donc doucement (14 cents au plus en 20 ms) et un saut garde ses 278 ms.
+
 ## Ajustements après l’écoute de CNVS-12
 
-| Mode | Remarque | Avant, à Wear 100 | Après |
-| --- | --- | --- | --- |
-| Bucket | « Sourd », « étouffé » | Passe-bas 900 Hz, passe-haut 320 Hz | 1 500 Hz et 450 Hz. À Wear 55, 3 kHz au lieu de 2,3 |
-| Tape | « Un peu désaccordé ? » | Pleurage de 7 ms, passe-haut 190 Hz, bosse de 2,5 dB | 4,4 ms, 230 Hz, 3,5 dB |
-
-À Wobble 35, la cinquième répétition de Tape s’écarte de −32 à +19 cents, au lieu de −47 à +27. Moins de pleurage rapproche la cinquième répétition de la première : R03 tombait à 2,85 dB. Le passe-haut et la bosse le ramènent à 3,21 dB sur la phrase d’origine. Bucket y est à 3,02 dB, pour un seuil de 3.
+- **Bucket, gardé.** Passe-bas de 1 500 Hz et passe-haut de 450 Hz à Wear 100, au lieu de 900 et 320. À Wear 55, 3 kHz au lieu de 2,3. Préféré deux fois sur trois à l’aveugle. R03 : 3,02 dB sur la phrase d’origine, pour un seuil de 3.
+- **Tape, essayé puis retiré.** Pleurage réduit de 7 à 4,4 ms, avec un passe-haut et une bosse plus marqués. L’ancienne version a été préférée trois fois sur trois : elle revient telle quelle.

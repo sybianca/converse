@@ -184,6 +184,32 @@ TEST_CASE ("A sliding head never jumps, keeps its speed within bounds and lands 
             }
 }
 
+TEST_CASE ("A slow gesture starts gently in Bucket and Tape", "[R09][heads]")
+{
+    // The loop plays the start of the gesture again at each pass: a sharp one is heard as a step every Time.
+    // 375 to 250 ms in 4 s, one value every 5 ms: 60 cents once the head follows.
+    for (const auto mode : { Mode::Bucket, Mode::Tape })
+    {
+        auto path = headAt (mode, 375.0, 96000.0);
+        std::vector<double> cents;
+        double previous = path.now().to;
+        for (int n = 0; n < 96000; ++n)
+        {
+            if (n % 480 == 0)
+                path.setTimeMs (375.0 * std::pow (250.0 / 375.0, n / 384000.0));
+            path.advance();
+            cents.push_back (1200.0 * std::log2 (1.0 + previous - path.now().to));
+            previous = path.now().to;
+        }
+        double steepest = 0.0;
+        for (std::size_t n = 1920; n < cents.size(); ++n) // over 20 ms
+            steepest = std::max (steepest, std::abs (cents[n] - cents[n - 1920]));
+        std::printf ("Slow gesture | %s | %.0f cents at most in 20 ms, %.0f after 1 s | 20\n", kNames[static_cast<std::size_t> (mode)], steepest, cents.back());
+        CHECK (steepest < 20.0);
+        CHECK (cents.back() > 50.0);
+    }
+}
+
 TEST_CASE ("Diffuse keeps its echo when Time falls from 2 s to 20 ms", "[R09]")
 {
     // Its cloud, sized for 2 s, is then longer than Time: the loop head must not run past the present.

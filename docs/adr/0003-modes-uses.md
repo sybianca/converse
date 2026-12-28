@@ -1,6 +1,6 @@
 # ADR 0003 : Bucket, Tape, Digital et Diffuse
 
-Statut : acceptée le 28 décembre 2026 (CNVS-12). Bucket et Tape ajustés après écoute : [ADR 0004](0004-mouvement-de-time.md). **Les valeurs sonores restent des hypothèses à écouter.** Clean n’a pas changé d’un bit depuis son écoute.
+Statut : acceptée le 28 décembre 2026 (CNVS-12). Bucket éclairci après écoute : [ADR 0004](0004-mouvement-de-time.md). **Les valeurs sonores restent des hypothèses à écouter.** Clean n’a pas changé d’un bit depuis son écoute.
 
 ## Écarts avec ARCHITECTURE
 

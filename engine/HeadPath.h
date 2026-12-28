@@ -23,7 +23,10 @@ class HeadPath
 {
 public:
     static constexpr double kFadeMs = 50.0;
-    static constexpr double kSlideMs = 16.0;          // Bucket: time constant
+    // Bucket: time constant, for a jump and for a slow gesture. The loop plays the start of a gesture again at each
+    // pass: a sharp one is heard as a step in pitch every Time.
+    static constexpr double kSlideMs = 16.0, kSlowSlideMs = 80.0;
+    static constexpr double kSlowUnderMs = 4.0, kJumpOverMs = 12.0; // the distance that tells one from the other
     static constexpr double kSlideEaseMs = 3.0;       // and how its speed settles, twice over
     static constexpr double kInertiaMs = 100.0;       // Tape: both time constants, 90 % of the way in 390 ms
     static constexpr double kStepMs = 40.0;           // Digital: one speed per step
@@ -37,7 +40,7 @@ public:
     static constexpr double kDriftHz = 0.15;
     static constexpr double kDriftMs = 5.0;           // at Wobble 100 %: 8 cents at most
     static constexpr double kBucketHz = 0.8, kBucketMs = 3.4;    // a regular swing: 30 cents
-    static constexpr double kWowClockHz = 3.0, kWowMs = 4.4;      // Tape: slow and irregular, under 1.5 Hz
+    static constexpr double kWowClockHz = 3.0, kWowMs = 7.0;      // Tape: slow and irregular, under 1.5 Hz
     static constexpr double kFlutterClockHz = 20.0, kFlutterMs = 0.37;
     static constexpr double kJitterClockHz = 12.0, kJitterMs = 1.2; // Digital: the speed holds, then jumps
     static constexpr double kLongestSwingMs = kWowMs + kFlutterMs;
@@ -66,7 +69,7 @@ public:
         from_ = to_ = wanted_;
         fromMode_ = toMode_ = wantedMode_;
         fadeLeft_ = stepLeft_ = 0;
-        speed_ = eased_ = 0.0;
+        speed_ = eased_ = farthest_ = 0.0;
         drift_.reset (drift_.target());
         phase_ = 0.0;
         bucketPhase_ = -0.5 * lag_ * kBucketHz / rate_;
@@ -91,7 +94,7 @@ public:
             from_ = to_;
             fromMode_ = toMode_;
             toMode_ = wantedMode_;
-            speed_ = eased_ = 0.0;
+            speed_ = eased_ = farthest_ = 0.0;
             stepLeft_ = 0;
             if (! slides (toMode_))
                 to_ = wanted_;
@@ -157,7 +160,10 @@ private:
         }
         if (toMode_ == Mode::Bucket)
         {
-            eased_ += (limit (left * sample / kSlideMs) - eased_) * sample / kSlideEaseMs;
+            farthest_ = std::max (farthest_, std::abs (left) * sample);
+            const double jump = std::clamp ((farthest_ - kSlowUnderMs) / (kJumpOverMs - kSlowUnderMs), 0.0, 1.0);
+            const double constant = kSlowSlideMs * std::pow (kSlideMs / kSlowSlideMs, jump);
+            eased_ += (limit (left * sample / constant) - eased_) * sample / kSlideEaseMs;
             speed_ += (eased_ - speed_) * sample / kSlideEaseMs;
         }
         else
@@ -167,7 +173,7 @@ private:
         if (std::abs (left) <= std::abs (step) && std::abs (step) < 10.0 * kCreep)
         {
             to_ = wanted_;
-            speed_ = eased_ = 0.0;
+            speed_ = eased_ = farthest_ = 0.0;
         }
         else
             to_ += step;
@@ -222,6 +228,7 @@ private:
     int fadeLength_ = 1, fadeLeft_ = 0, driftRamp_ = 1;
     int stepLength_ = 1, stepEase_ = 1, stepLeft_ = 0;
     double speed_ = 0.0, eased_ = 0.0;
+    double farthest_ = 0.0; // Bucket: ms, since the head last rested
     double wanted_ = 0.0, from_ = 0.0, to_ = 0.0;
     Mode wantedMode_ = Mode::Clean, fromMode_ = Mode::Clean, toMode_ = Mode::Clean;
     double phase_ = 0.0, bucketPhase_ = 0.0; // turns

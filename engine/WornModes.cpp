@@ -29,8 +29,8 @@ constexpr double kBucketHissHz = 14000.0;
 
 // Tape. The voice is a second-order low-pass at 14 kHz and a slight loss under 25 Hz.
 constexpr double kTapeHighFromHz = 14000.0, kTapeHighToHz = 2200.0;
-constexpr double kTapeLowFromHz = 25.0, kTapeLowToHz = 230.0;
-constexpr double kTapeBumpHz = 180.0, kTapeBumpQ = 0.8, kTapeBumpDb = 3.5;
+constexpr double kTapeLowFromHz = 25.0, kTapeLowToHz = 190.0;
+constexpr double kTapeBumpHz = 180.0, kTapeBumpQ = 0.8, kTapeBumpDb = 2.5;
 constexpr double kTapeEmphasis = 2.24, kTapeEmphasisHz = 3000.0; // +7 dB of highs before the saturation, taken back after
 constexpr double kTapeHissHz = 32000.0;
 constexpr double kTapeLossSlotHz = 4.0;    // one loss at most in each slot

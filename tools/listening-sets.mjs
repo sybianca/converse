@@ -134,5 +134,19 @@ const cnvs13 = {
     ],
 };
 
-export const listeningSets = { 'cnvs-11': cnvs11, 'cnvs-12': cnvs12, 'cnvs-13': cnvs13 };
-export const latestSet = 'cnvs-13';
+// After the CNVS-13 session: Bucket starts its slow gestures gently. Before: commit 5d59476.
+const cnvs13Bucket = {
+    title: 'Converse · CNVS-13, Bucket corrigé',
+    intro: 'Deux groupes courts. Deux versions du même geste, dans un ordre tiré au sort. La référence est la source sans écho.',
+    groups: [
+        ['slow', 'Time descend lentement de 375 à 250 ms, de 3 à 7 s', curve(3, 7, (t) => 375 * (250 / 375) ** (t / 4))],
+        ['automation', 'Time ondule entre 375 et 250 ms, un cycle par seconde, à partir de 2 s', curve(2, 9, (t) => 312.5 + 62.5 * Math.cos(2 * Math.PI * t))],
+    ].map(([name, title, settings]) => ({
+        source: 'pad', name, tail: 5, base: ['mode=Bucket', ...kOpening, ...settings], title: `Bucket : ${title}`,
+        question: 'Lequel est le moins cranté ?',
+        items: [['before', 'Avant (première écoute de CNVS-13)', [], { before: true }], ['after', 'Après correction', []]],
+    })),
+};
+
+export const listeningSets = { 'cnvs-11': cnvs11, 'cnvs-12': cnvs12, 'cnvs-13': cnvs13, 'cnvs-13-bucket': cnvs13Bucket };
+export const latestSet = 'cnvs-13-bucket';
