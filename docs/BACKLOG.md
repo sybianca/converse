@@ -1,0 +1,82 @@
+# Converse : ordre de travail
+
+Les identifiants R renvoient aux [exigences](SPEC.md#exigences-mesurables). Une étape est finie quand ses tests passent, que la sortie réelle est montrée et que l’écoute demandée a eu lieu.
+
+## J0. Conception
+
+- [x] **CNVS-01 Maquette et documents.** Interactions vérifiées par `tools/check-mockup.mjs`, chiffres par `tools/design-checks.mjs`.
+- [ ] **CNVS-02 Accord** sur les trois [questions ouvertes](SPEC.md#questions-ouvertes). Fin : réponses notées dans SPEC.md.
+
+## J1. Prototypes sonores
+
+Moteur sans JUCE et rendu hors ligne. Aucun travail d’interface avant la fin de J1.
+
+- [ ] **CNVS-10 Socle.** CMake, C++20, Catch2 figé, `converse-render` WAV vers WAV, table de paramètres. Sources synthétiques : phrase avec silences, caisse claire, batterie, nappe. Outil de compensation de niveau et page d’écoute à l’aveugle. *Fin : un rendu identique au bit près à l’entrée à Mix 0 (R01), CI macOS, Windows, Linux.*
+- [ ] **CNVS-11 Ligne et boucle Clean.** Conversions hors boucle, deux têtes, loi de Feedback, filtres, coupe-continu, écrêtage. *Fin : R02, R04 à R07 en Clean. Comparer interpolation cubique et ordre supérieur sur la perte d’aigus en 50 passages.*
+- [ ] **CNVS-12 Boucle usée des cinq modes.** Drive, Wear et Wobble propres à chacun. *Fin : R03, R05, R06, R11 à R13, R23. WAV des répétitions 1 et 5 à niveau égal, 15 rendus (cinq modes, trois sources). **Écoute : chaque mode se reconnaît-il, et la cinquième est-elle un son nouveau ?** Une traduction inaudible est remplacée, avec un ADR.*
+- [ ] **CNVS-13 Mouvement de Time.** Fondu, glissement, inertie, paliers. *Fin : R09, et R08 pour Time. **Écoute sur nappe : lent, rapide, aller et retour, automation continue.***
+- [ ] **CNVS-14 Motion, Loop contre Post.** Quatre effets, deux positions. *Fin : R07 avec résonance et Feedback au maximum, R14. **Écoute : huit paires Loop et Post à niveau égal.** Dire si un chorus manque vraiment.*
+- [ ] **CNVS-15 Emballement.** Caisse claire, Feedback de 90 à 110 % puis 0. *Fin : R04 dans tous les modes. **Écoute : l’approche des 100 % est-elle jouable ?** Sinon revoir les segments de la loi. Vérifier Shift et Pitch au-delà de 100 %.*
+
+**Point d’arrêt.** J2 commence quand les écoutes de J1 sont acceptées.
+
+## J2. Moteur complet
+
+- [ ] **CNVS-20 Stéréo.** Straight, Wide, Ping-pong, Width. *Fin : R15 et écoute en mono. Choisir le décalage de Wide.*
+- [ ] **CNVS-21 Ducking.** Reprise de `Ducker.h`. *Fin : R16 à R19. Écoute du dialogue en Input sur phrases à 120, 90, 60 et 40 BPM.*
+- [ ] **CNVS-22 Transitions.** Modes, Motion, Loop et Post, Stereo. *Fin : R08 sur tous les réglages, R10.*
+- [ ] **CNVS-23 Tempo.** *Fin : règles de SPEC à 40, 120, 400 BPM, sans tempo, tempo perdu en lecture.*
+- [ ] **CNVS-24 Robustesse.** *Fin : R20 à R22, R25, de 44,1 à 192 kHz et de 1 à 2 048 échantillons. Valeurs non finies, dénormaux, réglages aléatoires pendant 10 min.*
+- [ ] **CNVS-25 Charge et veille.** *Fin : R24, pire bloc pendant une rafale de modes publié à part.*
+
+## J3. Plugin
+
+- [ ] **CNVS-30 Trois formats.** Bus auxiliaire mono et stéréo, identité, bypass séparé en CLAP. *Fin : auval, pluginval 5 puis 10, clap-validator.*
+- [ ] **CNVS-31 État, presets, A/B, Undo, verrou de Mix.** *Fin : R26, dix réglages d’écoute chargés à l’identique.*
+- [ ] **CNVS-32 Premier essai en hôte**, interface générique. *Fin : retour de l’utilisateur dans Live (AU, VST3) et Reaper (AU, VST3, CLAP) : side-chain, bypass, réouverture, latence.*
+
+## J4. Interface
+
+- [ ] **CNVS-40 Fenêtre et contrôles.** *Fin : R27, tests de gestes repris de la maquette, virgule décimale.*
+- [ ] **CNVS-41 La conversation.** Même estimation du gain de boucle que le moteur. *Fin : comparaison avec les captures, cinq modes reconnus par une personne qui ne lit pas leur nom, 30 images par seconde sans charge du thread audio.*
+- [ ] **CNVS-42 Accessibilité.** *Fin : parcours complet au clavier, VoiceOver essayé par l’utilisateur.*
+
+## J5. Presets et diffusion
+
+- [ ] **CNVS-50 Presets d’usine.** *Fin : écoute des dix réglages, sonie à 3 LU près hors emballement, aucun dépassement de 0 dBFS.*
+- [ ] **CNVS-51 Recette finale** dans Live et Reaper, macOS arm64 puis Intel. *Fin : matrice prévu, compilé, validé, remplie dans ARCHITECTURE.md.*
+
+## Essais demandés et étapes
+
+| Essai | Exigences | Étape |
+| --- | --- | --- |
+| Première et cinquième répétitions à niveau égal | R03 | CNVS-12 |
+| Écoute en mono | R15 | CNVS-20 |
+| Feedback maximal puis silence | R04, R05 | CNVS-11, 15 |
+| Automation rapide de Time | R08, R09 | CNVS-13 |
+| Changements de mode en rafale | R10 | CNVS-22 |
+| 44,1 à 192 kHz | R02, R11, R13 | CNVS-12, 24 |
+| Blocs de 1 à 2 048 échantillons | R20 | CNVS-24 |
+| Parité du ducking | R16, R17 | CNVS-21 |
+
+## Risques
+
+| Risque | Signe | Réponse |
+| --- | --- | --- |
+| Les modes se ressemblent à niveau égal | CNVS-12 : confusion à l’écoute | Revoir la chaîne avant tout le reste |
+| Repliement trop fort au facteur 2 | R12 dépasse −60 dBc | Saturation à primitive, puis facteur 4 (D augmente) |
+| Fondus de Time en crans | CNVS-13, automation lente en Clean | Glissement très lent et imperceptible pour les petits écarts |
+| Diffuse devient une réverbération | R23 échoue ou l’écoute le dit | Réduire la somme des passe-tout |
+| Orange sans auto-oscillation, avec Shift ou Pitch | CNVS-15 | Affiner l’estimation ou le texte de la fenêtre |
+
+## Après la V1
+
+Ce que l’architecture doit permettre dès maintenant pour ne pas casser les sessions. Tout ajout prend un nouvel identifiant et un `versionHint` supérieur, avec un défaut qui laisse le son identique au bit près.
+
+| Ajout | À prévoir en V1 |
+| --- | --- |
+| Deux lignes indépendantes | La ligne est une classe, instanciée par voie. `time` et `feedback` restent ceux de la première. Le croisement stéréo est une matrice |
+| Motifs rythmiques, accentuation | Les têtes de sortie sont une liste d’une seule tête, avec position et gain. Un motif ajoute des têtes sans toucher à la boucle |
+| Éditeur de séquence | L’état XML accepte des éléments inconnus à côté des `PARAM` et les conserve |
+| Lecture à l’envers | La position de lecture est une trajectoire quelconque, pas un simple retard fixe. Prévoir le double de la mémoire de Time |
+| Gel | L’écriture dans la ligne peut être suspendue par une rampe. Pendant le gel, la chaîne du mode et le coupe-continu devront être contournés, sinon ils usent la boucle |
