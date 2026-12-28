@@ -32,6 +32,8 @@ constexpr double kTapeHighFromHz = 14000.0, kTapeHighToHz = 2200.0;
 constexpr double kTapeLowFromHz = 25.0, kTapeLowToHz = 190.0;
 constexpr double kTapeBumpHz = 180.0, kTapeBumpQ = 0.8, kTapeBumpDb = 2.5;
 constexpr double kTapeEmphasis = 2.24, kTapeEmphasisHz = 3000.0; // +7 dB of highs before the saturation, taken back after
+constexpr double kTapeBestFromHz = 80.0, kTapeBestToHz = 2000.0; // where its best kept frequency lies, at any Wear
+constexpr double kTapeRoomCeiling = 0.99995;                     // what the table and the search may miss
 constexpr double kTapeHissHz = 32000.0;
 constexpr double kTapeLossSlotHz = 4.0;    // one loss at most in each slot
 constexpr double kTapeLossLongestMs = 90.0, kTapeLossShortestMs = 35.0;
@@ -126,6 +128,15 @@ void WornShape::prepare (double internalRate, double inputDelay) noexcept
     emphasis_ = FirstOrderCoefficients::highPass (kTapeEmphasisHz, internalRate);
     deemphasis_ = FirstOrderCoefficients::highPass (kTapeEmphasisHz / kTapeEmphasis, internalRate);
     edgeStep_ = kEdgeHz / internalRate;
+    for (std::size_t i = 0; i < tapeRooms_.size(); ++i)
+    {
+        shapeTape (static_cast<double> (i) / (kTapeRooms - 1));
+        double best = 0.0;
+        for (double hz = kTapeBestFromHz; hz <= kTapeBestToHz; hz *= 1.01)
+            best = std::max (best, tapeLow_.gainAt (hz, rate_) * tapeHigh_.gainAt (hz, rate_) * tapeBump_.gainAt (hz, rate_));
+        tapeRooms_[i] = kTapeRoomCeiling / best;
+    }
+    stale_ = true;
 }
 
 void WornShape::reset() noexcept
@@ -183,6 +194,13 @@ void WornShape::updateLengths (int glide) noexcept
         lag_.setTarget (lag, glide);
 }
 
+void WornShape::shapeTape (double wear) noexcept
+{
+    tapeHigh_ = SecondOrderCoefficients::lowPass (between (kTapeHighFromHz, kTapeHighToHz, wear), rate_);
+    tapeLow_ = FirstOrderCoefficients::highPass (between (kTapeLowFromHz, kTapeLowToHz, wear), rate_);
+    tapeBump_ = SecondOrderCoefficients::bump (kTapeBumpHz, rate_, kTapeBumpQ, std::pow (10.0, kTapeBumpDb * wear / 20.0));
+}
+
 void WornShape::updateCoefficients() noexcept
 {
     const double wear = wear_.value();
@@ -194,10 +212,13 @@ void WornShape::updateCoefficients() noexcept
             bucketLow_ = FirstOrderCoefficients::highPass (between (kBucketLowFromHz, kBucketLowToHz, wear), rate_);
             break;
         case Mode::Tape:
-            tapeHigh_ = SecondOrderCoefficients::lowPass (between (kTapeHighFromHz, kTapeHighToHz, wear), rate_);
-            tapeLow_ = FirstOrderCoefficients::highPass (between (kTapeLowFromHz, kTapeLowToHz, wear), rate_);
-            tapeBump_ = SecondOrderCoefficients::bump (kTapeBumpHz, rate_, kTapeBumpQ, std::pow (10.0, kTapeBumpDb * wear / 20.0));
+        {
+            shapeTape (wear);
+            const double place = wear * (kTapeRooms - 1);
+            const auto below = std::min (static_cast<std::size_t> (place), tapeRooms_.size() - 2);
+            tapeRoom_ = tapeRooms_[below] + (place - static_cast<double> (below)) * (tapeRooms_[below + 1] - tapeRooms_[below]);
             break;
+        }
         case Mode::Digital:
         {
             const double clock = between (kClockFromHz, kClockToHz, wear);
@@ -374,7 +395,7 @@ double WornChannel::tape (double x, const WornShape& s) noexcept
     x = tapeLow_.process (x, s.tapeLow_);
     x = tapeHigh_.process (x, s.tapeHigh_);
     x = tapeBump_.process (x, s.tapeBump_);
-    return s.loss_ * withHiss (x, s.tapeHiss_.linear(), s);
+    return s.loss_ * s.tapeRoom_ * withHiss (x, s.tapeHiss_.linear(), s);
 }
 
 double WornChannel::digital (double x, const WornShape& s) noexcept

@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <complex>
 #include <numbers>
 
 namespace converse
@@ -81,6 +82,13 @@ struct SecondOrderCoefficients
         c.band = c.k;
         c.finish();
         return c;
+    }
+
+    // Gain at one frequency.
+    double gainAt (double hz, double sampleRate) const noexcept
+    {
+        const std::complex<double> s { 0.0, -g / std::tan (std::numbers::pi * hz / sampleRate) }; // of one integrator
+        return std::abs ((high + s * (band + s * low)) / (1.0 + s * (k + s)));
     }
 
 private:
@@ -162,6 +170,12 @@ struct FirstOrderCoefficients
         const double pole = std::exp (-2.0 * std::numbers::pi * cutoffHz / sampleRate);
         const double ratio = 0.5 * sampleRate / cutoffHz;
         return { 0.5 * (1.0 - pole), 1.0, 1.0 / std::sqrt (1.0 + ratio * ratio) };
+    }
+
+    double gainAt (double hz, double sampleRate) const noexcept
+    {
+        const std::complex<double> s { 0.0, -gain / (1.0 - gain) / std::tan (std::numbers::pi * hz / sampleRate) };
+        return std::abs ((high + s * low) / (1.0 + s));
     }
 };
 

@@ -344,6 +344,46 @@ void sameTwice (int mode)
 TEST_CASE ("R03 The fifth repeat equals the first, Clean", "[R03][modes]") { fifthIsNew (kClean); }
 FOR_EACH_WORN_MODE ("R03 The fifth repeat is a new sound", "[R03]", fifthIsNew)
 FOR_EACH_WORN_MODE ("R04 Feedback from 110 % to 0 brings silence in one pass", "[R04]", calmsDown)
+TEST_CASE ("Tape gives back what its filters take, and never more", "[stability][modes]")
+{
+    // Whole tenths of a kilohertz over 0.1 s: each window holds whole periods.
+    for (const double rate : { 88200.0, 96000.0, 192000.0 })
+        for (const double wear : { 0.0, 0.11, 0.33, 0.55, 0.78, 1.0 })
+        {
+            double best = 0.0;
+            for (double hz = 60.0; hz <= 3000.0; hz += hz < 600.0 ? 10.0 : 100.0)
+            {
+                WornShape shape;
+                WornChannel channel;
+                shape.prepare (rate, 0.0);
+                shape.set (Mode::Tape, wear, 0.0, 375.0);
+                shape.reset();
+                channel.prepare (rate);
+                channel.reset();
+                const int window = static_cast<int> (0.1 * rate);
+                double sine = 0.0, cosine = 0.0;
+                for (int n = 0; n < 8 * window; ++n)
+                {
+                    shape.advance (0.0, n % 16 == 0);
+                    const double a = 2.0 * std::numbers::pi * hz * n / rate;
+                    const double y = channel.process (1.0e-5 * std::sin (a), shape); // under the hiss
+                    sine += y * std::sin (a);
+                    cosine += y * std::cos (a);
+                    if (n % window == window - 1)
+                    {
+                        if (n > 2 * window)
+                            best = std::max (best, 2.0e5 * std::hypot (sine, cosine) / window);
+                        sine = cosine = 0.0;
+                    }
+                }
+            }
+            std::printf ("Tape alone | Wear %.0f at %.1f kHz | highest gain %.5f | 0.99 to 1\n", 100.0 * wear, rate / 1000.0, best);
+            CAPTURE (rate, wear, best);
+            CHECK (best <= 1.0);
+            CHECK (best > 0.99);
+        }
+}
+
 FOR_EACH_WORN_MODE ("R04 Feedback from 110 % to a lower value dies out in the computed time", "[R04]", diesInTime)
 FOR_EACH_WORN_MODE ("R07 Bounded energy", "[R07]", bounded)
 FOR_EACH_WORN_MODE ("R05 True silence", "[R05]", trueSilence)

@@ -35,6 +35,7 @@ public:
 private:
     friend class WornChannel;
     void updateCoefficients() noexcept;
+    void shapeTape (double wear) noexcept;
     void updateLengths (int glide) noexcept; // 0: at once
 
     Mode mode_ = Mode::Clean;
@@ -55,6 +56,11 @@ private:
     SecondOrderCoefficients tapeHigh_, tapeBump_;
     Clocked losses_ { 3 };
     double loss_ = 1.0;
+    // The filters take a little from every frequency, the best kept one included: this gives that much back, so that
+    // their highest gain is exactly 1. By Wear, computed in prepare().
+    static constexpr int kTapeRooms = 65;
+    std::array<double, kTapeRooms> tapeRooms_ {};
+    double tapeRoom_ = 1.0;
 
     // Bucket and Tape
     Clocked bucketHiss_ { 1 }, tapeHiss_ { 2 };

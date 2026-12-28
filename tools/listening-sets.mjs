@@ -204,5 +204,24 @@ const cnvs15 = {
     ],
 };
 
-export const listeningSets = { 'cnvs-11': cnvs11, 'cnvs-12': cnvs12, 'cnvs-13': cnvs13, 'cnvs-13-bucket': cnvs13Bucket, 'cnvs-14': cnvs14, 'cnvs-15': cnvs15 };
-export const latestSet = 'cnvs-15';
+// Trial: Tape gives back what its filters take at each pass, so that it feeds itself from about 100 %. Before: commit 052f8d8.
+const tapeTrial = (source, name, title, question, tail, settings, seconds) => ({
+    source, name, seconds, tail, base: ['mode=Tape', ...settings], title: `Tape : ${title}`, question,
+    items: [['before', 'Tape actuel', [], { before: true }], ['after', 'Essai : s’entretient dès 100 % environ', []]],
+});
+const cnvs15Tape = {
+    title: 'Converse · CNVS-15, essai sur Tape',
+    intro: 'Six paires, le Tape actuel contre un essai qui perd moins à chaque passage. Trois sur l’emballement, trois sur l’usage courant. La référence est la source sans écho. Commence à volume modéré.',
+    groups: [
+        tapeTrial('snare', 'approach', 'Feedback tourné de 90 à 110 % en 8 s, tenu jusqu’à 12 s, puis 0', 'Dans lequel sens-tu l’écho basculer ? Lequel est le plus jouable ?', 16,
+            ['time=250', 'mix=50', 'feedback=90', ...turnUp(0, 8), '--at', '12', 'feedback=0']),
+        tapeTrial('snare', 'held-104', 'Feedback 104, puis 0 à 12 s', 'Lequel préfères-tu à ce réglage ?', 16, ['time=250', 'mix=50', 'feedback=104', '--at', '12', 'feedback=0']),
+        tapeTrial('phrase', 'held-110', 'phrase, Feedback 110, puis 0 à 12 s', 'L’emballement est-il musical ou envahissant ?', 12, ['time=375', 'mix=50', 'feedback=110', '--at', '12', 'feedback=0']),
+        tapeTrial('phrase', 'opening', 'réglages d’ouverture', 'Entends-tu une différence ? Lequel préfères-tu ?', 6, kOpening),
+        tapeTrial('pad', 'opening', 'nappe, réglages d’ouverture', 'Entends-tu une différence ? Lequel préfères-tu ?', 6, kOpening),
+        tapeTrial('drums', 'pushed', 'poussé, Drive 60, Wear 90, Wobble 70', 'Tu avais noté 5/5 le Tape actuel ici. Lequel préfères-tu ?', 6, kPushed),
+    ],
+};
+
+export const listeningSets = { 'cnvs-11': cnvs11, 'cnvs-12': cnvs12, 'cnvs-13': cnvs13, 'cnvs-13-bucket': cnvs13Bucket, 'cnvs-14': cnvs14, 'cnvs-15': cnvs15, 'cnvs-15-tape': cnvs15Tape };
+export const latestSet = 'cnvs-15-tape';

@@ -19,7 +19,20 @@ Digital tronque les sons faibles jusqu’au silence : la mesure n’y a de sens 
 - **100 % n’est la limite exacte que sans usure.** ARCHITECTURE l’annonçait « à tout réglage ». Le passe-haut et le passe-bas de Tape se resserrent, et même la meilleure fréquence perd un peu à chaque passage ; ses brèves pertes de niveau s’y ajoutent.
 - Conséquence : à l’ouverture (Tape, Wear 55), la fin de la course de Feedback n’emballe presque rien. À 104 %, l’écho s’éteint.
 
-**Piste, non réalisée.** Rendre à chaque passage ce que les filtres retirent à leur meilleure fréquence, pour que leur gain maximal vaille exactement 1. La règle de stabilité tiendrait. Tape durerait plus longtemps à tout Feedback : c’est un changement de son.
+### Essai sur Tape (branche `trial/tape-limit`), à écouter
+
+Les filtres de Tape rendent à chaque passage ce qu’ils retirent à leur meilleure fréquence. Leur gain maximal vaut alors 1 à tout Wear : 0,9998 mesuré au plus bas, jamais plus de 1, à 88,2, 96 et 192 kHz. Les brèves pertes de niveau restent.
+
+| Feedback qui maintient l’écho | Wear 0 | 20 | 40 | 55 | 80 | 100 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Tape actuel | 100 % | 102 | 105 | 109 | jamais | jamais |
+| Essai | 100 | 100 | 101 | **102** | 104 | 107 |
+
+Caisse claire, réglages d’ouverture, Time 250 ms, niveau de 1 s à 30 s : à 104 %, de −20 à −19 dBFS (actuel : de −22 à −82) ; à 110 %, de −18 à −10 (actuel : de −21 à −27).
+
+Prix : Tape dure plus longtemps à tout Feedback. Phrase aux réglages d’ouverture : la fin de l’écho perd 9 à 10 dB par seconde au lieu de 11. Les autres modes sont identiques à l’octet près.
+
+Choix à faire à l’écoute (jeu `cnvs-15-tape`). Si l’essai est refusé, la branche est abandonnée et `main` ne change pas.
 
 ## Clean à 104 %
 
