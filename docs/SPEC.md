@@ -8,7 +8,7 @@ Version du 28 décembre 2026, avant tout code audio. **Acquis** : ce que le cahi
 
 | N° | Ce qui se contredit | Proposition appliquée ici | Accord attendu |
 | --- | --- | --- | --- |
-| 1 | « Un défaut disparaît quand son réglage revient à zéro », mais Bucket doit rester sombre et Digital granuleux | Séparer la **voix** du mode (bande passante fixe, toujours présente) des **dégradations** (Drive, Wear, Wobble, nulles à 0) | Oui |
+| 1 | « Un défaut disparaît quand son réglage revient à zéro », mais Bucket doit rester sombre et Digital granuleux | **Décidé le 28 décembre 2026.** Chaque mode garde sa **voix**, toujours présente. Seules les **dégradations** (Drive, Wear, Wobble) s’annulent à 0 | Donné |
 | 2 | Glisser la première répétition verticalement règle Feedback, mais la hauteur de cette répétition ne dépend pas de Feedback | Le geste reste. Pendant qu’il dure, une pente pointillée relie les répétitions et la valeur s’affiche | Non |
 | 3 | Ramener le calme d’un seul geste, avec Time jusqu’à 2 s | Feedback à 0 laisse finir un passage : jusqu’à 2 s | Non |
 | 4 | Le ducking est au cœur du geste musical, mais son défaut est 0 et les presets de Confine le laissent à 0 | Défaut et presets à 0, comme Confine | Oui |
@@ -24,7 +24,7 @@ Version du 28 décembre 2026, avant tout code audio. **Acquis** : ce que le cahi
 | Perte de bande au-delà de la voix | Wear | Aucune | idem |
 | Souffle lié au signal (Bucket, Tape) | Wear | Exactement nul | idem |
 | Pertes de niveau brèves, à bords adoucis (Tape) | Wear | Aucune | idem |
-| Repliement et quantification (Digital) | Wear | Étage retiré | idem, horloge fixée en Hz |
+| Repliement, et quantification au-delà de la voix (Digital) | Wear | Pas de repliement ; reste le grain fixe de la voix | idem, horloge fixée en Hz |
 | Étalement (Diffuse) | Wear | Étage retiré | idem |
 | Pleurage, scintillement, gigue | Wobble | Tête immobile | idem |
 | Glissement de hauteur | Mouvement de Time | Aucun quand Time est fixe | idem |
@@ -39,7 +39,17 @@ Version du 28 décembre 2026, avant tout code audio. **Acquis** : ce que le cahi
 | Repliement hors de Digital | R12 |
 | Direct modifié autrement que par Dry, Mix et Output | R01 |
 
-La **voix** est documentée et constante : Clean pleine bande, Bucket coupé vers 7 kHz, Tape vers 14 kHz, Digital vers 15 kHz, Diffuse adouci vers 14 kHz.
+### La voix de chaque mode
+
+Décision acquise : à Drive, Wear et Wobble nuls, un mode garde sa couleur. Elle est constante, dans la boucle, et s’accumule donc à chaque passage. Aucun réglage ne la retire ; Clean est le mode neutre. Les valeurs sont des hypothèses à écouter.
+
+| Mode | Voix à zéro |
+| --- | --- |
+| Clean | Aucune : pleine bande |
+| Bucket | Sombre et rond : passe-bas d’ordre 4 vers 7 kHz |
+| Tape | Attaques arrondies : passe-bas d’ordre 2 vers 14 kHz, légère perte sous 25 Hz |
+| Digital | Granuleux : passe-bas raide vers 15 kHz, horloge à 32 kHz, 12 bits compandés, sans repliement |
+| Diffuse | Adouci vers 14 kHz ; la diffusion elle-même vient de Wear |
 
 ## Paramètres
 
@@ -146,7 +156,7 @@ Sauf mention, 48 kHz, blocs de 128, Mix 100 %, ducking à 0. Les seuils repris d
 | R10 | Modes en rafale | Nappe, un changement toutes les 20 ms pendant 10 s | Saut maximal entre échantillons, sonie avant et après | Au plus 1,5 fois le pire mode tenu, plus 0,002 (C) ; contenu de la ligne conservé |
 | R11 | Même son à toute fréquence | Phrase rééchantillonnée, 44,1 à 192 kHz, chaque mode, Wear 100 % | Tiers d’octave de 50 Hz à 10 kHz, répétitions 1 et 5 | Écart de 1 dB au plus |
 | R12 | Repliement non demandé | Sinus à 5 et 9 kHz, −12 dBFS, Drive 50 %, hors Digital | Plus forte raie non harmonique | Sous −60 dBc à la première répétition |
-| R13 | Repliement voulu | Même sinus, Digital, Wear 0 puis 60 % | Raies repliées | Wear 0 : R12. Wear 60 % : mêmes fréquences à 44,1 et 192 kHz, à 1 Hz près |
+| R13 | Repliement voulu | Même sinus, Digital, Wear 0 puis 60 % | Raies repliées | Wear 0 : sous −60 dBc, seul le grain de quantification reste. Wear 60 % : mêmes fréquences à 44,1 et 192 kHz, à 1 Hz près |
 | R14 | Loop s’accumule, Post non | Phrase, chaque effet, réglages par défaut | Écart avec le rendu sans Motion, répétitions 1 et 5 | Loop : au moins doublé. Post : à 20 % près |
 | R15 | Écoute en mono | Phrase et nappe mono, trois réglages Stereo, Width 0, 100, 200 % | Sonie de la somme mono | Width : 0,1 LU. Ping-pong contre Straight : 1 LU. Wide : perte de 3 LU au plus |
 | R16 | Parité du ducking | Mêmes entrées dans `Ducker` de Confine et de Converse, 44,1 à 192 kHz, réglages mobiles | Gains Effect et Dry, échantillon par échantillon | Identiques au bit près |
@@ -161,6 +171,7 @@ Sauf mention, 48 kHz, blocs de 128, Mix 100 %, ducking à 0. Les seuils repris d
 | R25 | Thread audio | Tous les essais ci-dessus | Allocations et verrous | Aucun (C) |
 | R26 | Session | État aléatoire, sauvegarde, rappel, trois formats | Paramètres et rendu | Identiques ; état abîmé refusé sans effet |
 | R27 | Fenêtre | Maquette, puis vue native, 75 à 200 % | Contrôles visibles dans les cinq modes, contraste | Tous, 12 px au moins, 4,5:1 (C) |
+| R28 | Voix à zéro | Phrase, Drive, Wear et Wobble à 0, chaque mode contre Clean, cinquième répétition à niveau égal | Écart par tiers d’octave de 50 Hz à 16 kHz ; en Digital, aussi le bruit de quantification | Bucket : au moins 3 dB moyens au-dessus de 5 kHz. Digital : bruit mesurable, nul sans signal |
 
 Écoutes obligatoires, qu’aucune mesure ne remplace : R03, R09, R14, les dix réglages, et la voix de chaque mode à Drive, Wear et Wobble nuls.
 
@@ -193,6 +204,6 @@ Deux lignes indépendantes, motifs rythmiques, accentuation, éditeur de séquen
 
 ## Questions ouvertes
 
-- [ ] **Voix à zéro** (contradiction 1) : un mode garde-t-il sa bande étroite quand Drive, Wear et Wobble sont à 0 ?
+- [x] **Voix à zéro** (contradiction 1) : oui, chaque mode garde sa couleur. Décidé le 28 décembre 2026.
 - [ ] **Release** : prolonger la course à 3 000 ms ?
 - [ ] **Presets et ducking** : les presets d’usine peuvent-ils activer le ducking, puisqu’il porte le geste principal ?

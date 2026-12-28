@@ -48,7 +48,7 @@ Ordre commun, à chaque passage : somme de l’entrée et du retour, Low cut, Hi
 | **Clean** | Saturation douce symétrique, puis passe-haut et passe-bas à un pôle selon Wear | Dérive sinusoïdale lente de la tête, 0,15 Hz | Fondu de 50 ms entre deux têtes |
 | **Bucket** | Compression 2:1, écrêtage asymétrique du circuit, passe-bas d’ordre 4 lié à l’horloge, souffle, expansion 1:2 | Oscillation régulière de la tête, 0,8 Hz | Glissement, constante de 60 ms |
 | **Tape** | Saturation de bande avec préaccentuation, perte de tête (passe-bas d’ordre 2) et bosse grave, souffle, pertes de niveau brèves | Pleurage (0,5 à 2 Hz) et scintillement (6 à 12 Hz) par bruits filtrés | Glissement du second ordre, 400 ms |
-| **Digital** | Écrêtage du convertisseur, passe-bas d’entrée volontairement incomplet, échantillonnage à horloge fixe en Hz, troncature compandée | Gigue par paliers de l’horloge de lecture | Vitesse de lecture tenue par paliers de 40 ms |
+| **Digital** | Écrêtage du convertisseur, passe-bas d’entrée volontairement incomplet, échantillonnage à horloge fixe en Hz (32 kHz à Wear 0), troncature compandée (12 bits à Wear 0) | Gigue par paliers de l’horloge de lecture | Vitesse de lecture tenue par paliers de 40 ms |
 | **Diffuse** | Saturation, puis quatre passe-tout de Schroeder par voie (0,7 à 40 ms selon Wear) | Longueur des passe-tout, en quadrature | Fondu de 50 ms entre deux têtes |
 
 Statut : **à écouter**, valeurs comprises.
@@ -57,7 +57,7 @@ Statut : **à écouter**, valeurs comprises.
 
 - **Bucket, Wear.** Le souffle est injecté entre la compression et l’expansion. C’est la seule façon d’obtenir un « souffle de compression » qui respire avec le son et s’éteint avec lui.
 - **Digital, Wobble.** Moduler seulement l’horloge d’échantillonnage change le repliement mais laisse la hauteur stable. À faible Wear l’écart serait inaudible. La gigue agit donc aussi sur la lecture.
-- **Diffuse, Wear.** À 0, l’étage est court-circuité : Diffuse devient presque Clean. C’est la conséquence directe de la règle « un défaut disparaît à zéro » ([SPEC, contradiction 1](SPEC.md#contradictions-du-cahier-des-charges)).
+- **Diffuse, Wear.** À 0, l’étage est court-circuité : Diffuse devient presque Clean, à son adoucissement près. Les autres modes gardent une [voix](SPEC.md#la-voix-de-chaque-mode) plus marquée.
 
 ### Ce que Diffuse s’interdit
 

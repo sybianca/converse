@@ -28,6 +28,7 @@ docs/adr/  une page par décision qui s’écarte des documents
 - Toute dégradation est dans la boucle, avant l’écriture dans la ligne.
 - Chaque étage a un gain maximal de 1 à petit signal. 100 % de Feedback est la limite exacte.
 - Une dégradation voulue se commande, disparaît à zéro et ne dépend pas de la fréquence d’échantillonnage. Tout le reste est un défaut.
+- Chaque mode garde sa voix à Drive, Wear et Wobble nuls : Bucket sombre, Digital granuleux. Clean seul est neutre.
 - Quantification par troncature vers zéro, jamais par arrondi. Aucun souffle sans signal. Tirages à graine fixe.
 - Le direct n’est jamais converti, filtré ni saturé. Latence déclarée : 0.
 - La réduction du ducking n’entre jamais dans la boucle.

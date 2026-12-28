@@ -5,7 +5,7 @@ Les identifiants R renvoient aux [exigences](SPEC.md#exigences-mesurables). Une 
 ## J0. Conception
 
 - [x] **CNVS-01 Maquette et documents.** Interactions vérifiées par `tools/check-mockup.mjs`, chiffres par `tools/design-checks.mjs`.
-- [ ] **CNVS-02 Accord** sur les trois [questions ouvertes](SPEC.md#questions-ouvertes). Fin : réponses notées dans SPEC.md.
+- [ ] **CNVS-02 Accord** sur les trois [questions ouvertes](SPEC.md#questions-ouvertes). Voix à zéro : décidée. Restent Release, et le ducking dans les presets. Fin : réponses notées dans SPEC.md.
 
 ## J1. Prototypes sonores
 
@@ -13,7 +13,7 @@ Moteur sans JUCE et rendu hors ligne. Aucun travail d’interface avant la fin d
 
 - [ ] **CNVS-10 Socle.** CMake, C++20, Catch2 figé, `converse-render` WAV vers WAV, table de paramètres. Sources synthétiques : phrase avec silences, caisse claire, batterie, nappe. Outil de compensation de niveau et page d’écoute à l’aveugle. *Fin : un rendu identique au bit près à l’entrée à Mix 0 (R01), CI macOS, Windows, Linux.*
 - [ ] **CNVS-11 Ligne et boucle Clean.** Conversions hors boucle, deux têtes, loi de Feedback, filtres, coupe-continu, écrêtage. *Fin : R02, R04 à R07 en Clean. Comparer interpolation cubique et ordre supérieur sur la perte d’aigus en 50 passages.*
-- [ ] **CNVS-12 Boucle usée des cinq modes.** Drive, Wear et Wobble propres à chacun. *Fin : R03, R05, R06, R11 à R13, R23. WAV des répétitions 1 et 5 à niveau égal, 15 rendus (cinq modes, trois sources). **Écoute : chaque mode se reconnaît-il, et la cinquième est-elle un son nouveau ?** Une traduction inaudible est remplacée, avec un ADR.*
+- [ ] **CNVS-12 Boucle usée des cinq modes.** Drive, Wear et Wobble propres à chacun. *Fin : R03, R05, R06, R11 à R13, R23, R28. WAV des répétitions 1 et 5 à niveau égal, 15 rendus (cinq modes, trois sources). **Écoute : chaque mode se reconnaît-il, et la cinquième est-elle un son nouveau ?** Une traduction inaudible est remplacée, avec un ADR.*
 - [ ] **CNVS-13 Mouvement de Time.** Fondu, glissement, inertie, paliers. *Fin : R09, et R08 pour Time. **Écoute sur nappe : lent, rapide, aller et retour, automation continue.***
 - [ ] **CNVS-14 Motion, Loop contre Post.** Quatre effets, deux positions. *Fin : R07 avec résonance et Feedback au maximum, R14. **Écoute : huit paires Loop et Post à niveau égal.** Dire si un chorus manque vraiment.*
 - [ ] **CNVS-15 Emballement.** Caisse claire, Feedback de 90 à 110 % puis 0. *Fin : R04 dans tous les modes. **Écoute : l’approche des 100 % est-elle jouable ?** Sinon revoir les segments de la loi. Vérifier Shift et Pitch au-delà de 100 %.*
