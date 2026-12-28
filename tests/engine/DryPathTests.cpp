@@ -52,7 +52,7 @@ TEST_CASE ("R01 Mix 0 % gives back the input bit for bit, in every mode, at ever
         for (int mode = 0; mode < 5; ++mode)
         {
             const tools::AudioBuffer input { rate, { noise (48000, 1), noise (48000, 2) } };
-            const auto output = tools::render (input, { { { Id::Mode, mode }, { Id::Mix, 0.0 }, { Id::Feedback, 110.0 }, { Id::Drive, 100.0 } } });
+            const auto output = tools::render (input, { { { Id::Mode, mode }, { Id::Mix, 0.0 }, { Id::Feedback, 125.0 }, { Id::Drive, 100.0 } } });
             CAPTURE (rate, mode);
             CHECK (differences (input.channels[0], output.channels[0]) == 0);
             CHECK (differences (input.channels[1], output.channels[1]) == 0);

@@ -26,7 +26,7 @@ public:
     void prepare (double internalRate, double inputDelay) noexcept; // delay of the conversion, in internal samples
     void reset() noexcept;
     void set (Mode, double wear, double wobble, double timeMs) noexcept;
-    void advance (double push, bool refresh) noexcept; // `refresh`: time to follow the settings that move
+    void advance (double push, double feedback, bool refresh) noexcept; // `refresh`: time to follow the settings that move
 
     // Diffuse returns its sound late by the sum of its stages, on average. The loop head reads that much earlier,
     // so that the lag of the first repeat never adds up and the beat holds.
@@ -60,7 +60,13 @@ private:
     // their highest gain is exactly 1. By Wear, computed in prepare().
     static constexpr int kTapeRooms = 65;
     std::array<double, kTapeRooms> tapeRooms_ {};
-    double tapeRoom_ = 1.0;
+    double tapeRoom_ = 1.0, tapeFlatRoom_ = 1.0;
+    std::array<double, kTapeRooms> tapeFlatRooms_ {}; // the same without the bump
+    double flat_ = 0.0; // Tape and Digital running away: how much of what darkens them is gone
+
+    // Tape and Digital running away: the lows give way at each pass, so that they no longer hide everything else.
+    double lowsTaken_ = 0.0;
+    FirstOrderCoefficients lows_;
 
     // Bucket and Tape
     Clocked bucketHiss_ { 1 }, tapeHiss_ { 2 };
@@ -116,6 +122,9 @@ private:
     SteepLowPass<2> bucketHigh_;
     FirstOrderFilter bucketLow_;
 
+    double lighten (double x, const WornShape&) noexcept;
+
+    FirstOrderFilter lows_;
     FirstOrderFilter emphasis_, deemphasis_, tapeLow_;
     SecondOrderFilter tapeHigh_, tapeBump_;
 

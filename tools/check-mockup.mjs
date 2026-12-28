@@ -122,7 +122,7 @@ try {
   check('arrows on the first repeat', await value('time') > t1 && await value('feedback') > 68);
 
   // Feedback law and self-oscillation
-  check('Feedback law inverts', await js('[0,30,80,95,100,102,110].every(v=>Math.abs(KN.feedback.m.to(KN.feedback.m.from(v))-v)<1e-9)'));
+  check('Feedback law inverts', await js('[0,30,80,95,100,102,110,125].every(v=>Math.abs(KN.feedback.m.to(KN.feedback.m.from(v))-v)<1e-9)'));
   const loop = await js(`(()=>{const o=[];for(let m=0;m<5;m++){S=C.s=presetState(2*m);S.wear=100;S.motion_type=0;S.low_cut=20;S.feedback=99.9;const a=model(S);S.feedback=100.1;const b=model(S);o.push([a.endless,b.endless,b.gain])}return o})()`);
   check('99.9 % fades and 100.1 % sustains in the five modes, Wear 100', loop.every(([a, b]) => !a && b), JSON.stringify(loop));
   check('narrow loop filters hold 104 % back, and the window says so', await js(`(()=>{S.feedback=104;S.low_cut=1000;S.high_cut=1000;render();return !M.endless})()`));

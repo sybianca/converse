@@ -224,7 +224,7 @@ void noDc (int mode)
 {
     for (const double hz : { 60.0, 220.0, 997.0 })
     {
-        Run run (with (still (mode), { { Id::Drive, 100.0 }, { Id::Feedback, 110.0 } }), 48000.0);
+        Run run (with (still (mode), { { Id::Drive, 100.0 }, { Id::Feedback, 125.0 } }), 48000.0);
         constexpr double kPeak = 1.7601725; // of sin a + 0.76 cos 2a, reached downwards
         double sum = 0.0, worst = 0.0;
         run.play (60.0, [&] (std::size_t n)
@@ -269,7 +269,7 @@ void bounded (int mode)
 {
     for (const auto& [drive, wear] : { std::pair { 0.0, 0.0 }, std::pair { 100.0, 0.0 }, std::pair { 100.0, 100.0 } })
     {
-        Run run (with (still (mode), { { Id::Drive, drive }, { Id::Wear, wear }, { Id::Wobble, wear }, { Id::Feedback, 110.0 } }), 48000.0);
+        Run run (with (still (mode), { { Id::Drive, drive }, { Id::Wear, wear }, { Id::Wobble, wear }, { Id::Feedback, 125.0 } }), 48000.0);
         float peak = 0.0f;
         bool finite = true;
         run.play (60.0, [] (std::size_t n) { return static_cast<float> (draw (98, static_cast<std::int64_t> (n))); },
@@ -280,13 +280,13 @@ void bounded (int mode)
     }
 }
 
-// 10 s at 110 %, then 0.
+// 10 s at 125 %, then 0.
 void calmsDown (int mode)
 {
     const auto snare = tools::makeSource (tools::Source::Snare, 48000.0, 1.0);
     for (const double worn : { 0.0, 60.0 })
     {
-        Run run (with (still (mode), { { Id::Wear, worn }, { Id::Drive, worn }, { Id::Wobble, worn }, { Id::Time, 375.0 }, { Id::Feedback, 110.0 } }), 48000.0);
+        Run run (with (still (mode), { { Id::Wear, worn }, { Id::Drive, worn }, { Id::Wobble, worn }, { Id::Time, 375.0 }, { Id::Feedback, 125.0 } }), 48000.0);
         const auto once = [&] (std::size_t n) { return n < snare.frames() ? snare.channels[0][n] : 0.0f; };
         run.play (10.0, once, [] (std::size_t, float) {});
         run.engine.setParameter (Id::Feedback, 0.0);
@@ -299,7 +299,7 @@ void calmsDown (int mode)
     }
 }
 
-// 10 s at 110 %, then back to F %: docs/ARCHITECTURE.md, Fin de l'echo.
+// 10 s at 125 %, then back to F %: docs/ARCHITECTURE.md, Fin de l'echo.
 void diesInTime (int mode)
 {
     const auto snare = tools::makeSource (tools::Source::Snare, 48000.0, 1.0);
@@ -307,7 +307,7 @@ void diesInTime (int mode)
         for (const double feedback : { 50.0, 80.0, 90.0 })
         {
             constexpr double kTime = 0.25;
-            Run run (with (worn ? asOpened (mode) : still (mode), { { Id::Time, 1000.0 * kTime }, { Id::Feedback, 110.0 } }), 48000.0);
+            Run run (with (worn ? asOpened (mode) : still (mode), { { Id::Time, 1000.0 * kTime }, { Id::Feedback, 125.0 } }), 48000.0);
             run.play (10.0, [&] (std::size_t n) { return n < snare.frames() ? snare.channels[0][n] : 0.0f; }, [] (std::size_t, float) {});
             run.engine.setParameter (Id::Feedback, feedback);
             const double limit = 1.1 * (std::ceil (90.0 / -dbfs (feedback / 100.0)) + 1.0) * kTime;
@@ -343,7 +343,53 @@ void sameTwice (int mode)
 
 TEST_CASE ("R03 The fifth repeat equals the first, Clean", "[R03][modes]") { fifthIsNew (kClean); }
 FOR_EACH_WORN_MODE ("R03 The fifth repeat is a new sound", "[R03]", fifthIsNew)
-FOR_EACH_WORN_MODE ("R04 Feedback from 110 % to 0 brings silence in one pass", "[R04]", calmsDown)
+FOR_EACH_WORN_MODE ("R04 Feedback from 125 % to 0 brings silence in one pass", "[R04]", calmsDown)
+TEST_CASE ("Tape and Digital get lighter above 104 %, and never gain", "[stability][modes]")
+{
+    constexpr double kFs = 96000.0;
+    for (const Mode mode : { Mode::Tape, Mode::Digital })
+        for (const double wear : { 0.0, 0.3, 0.55, 1.0 })
+        {
+            // Gain of one tone through the stage alone.
+            const auto gainAt = [&] (double hz, double feedback)
+            {
+                WornShape shape;
+                WornChannel channel;
+                shape.prepare (kFs, 0.0);
+                shape.set (mode, wear, 0.0, 375.0);
+                shape.reset();
+                channel.prepare (kFs);
+                channel.reset();
+                // Digital truncates: loud enough for its steps to be small.
+                const double level = mode == Mode::Digital ? 0.3 : 1.0e-5;
+                constexpr int kWindow = 19200;
+                double sine = 0.0, cosine = 0.0;
+                for (int n = 0; n < 2 * kWindow; ++n)
+                {
+                    shape.advance (0.0, feedback, n % 16 == 0);
+                    const double a = 2.0 * std::numbers::pi * hz * n / kFs, y = channel.process (level * std::sin (a), shape);
+                    if (n >= kWindow)
+                    {
+                        sine += y * std::sin (a);
+                        cosine += y * std::cos (a);
+                    }
+                }
+                return 2.0 * std::hypot (sine, cosine) / (kWindow * level);
+            };
+            for (const double feedback : { 1.06, 1.12, 1.25 })
+            {
+                double best = 0.0;
+                for (double hz = 60.0; hz <= 6000.0; hz += hz < 600.0 ? 30.0 : 300.0)
+                    best = std::max (best, gainAt (hz, feedback));
+                std::printf ("Lighter | %s, Wear %.0f, Feedback %.0f | highest gain %.4f | 1\n", mode == Mode::Tape ? "Tape" : "Digital", 100.0 * wear, 100.0 * feedback, best);
+                CAPTURE (wear, feedback, best);
+                CHECK (best <= 1.0);
+            }
+            CHECK (gainAt (1500.0, 1.25) / gainAt (150.0, 1.25) > gainAt (1500.0, 1.04) / gainAt (150.0, 1.04));
+            CHECK (gainAt (1500.0, 1.04) == gainAt (1500.0, 0.5));
+        }
+}
+
 TEST_CASE ("Tape gives back what its filters take, and never more", "[stability][modes]")
 {
     // Whole tenths of a kilohertz over 0.1 s: each window holds whole periods.
@@ -364,7 +410,7 @@ TEST_CASE ("Tape gives back what its filters take, and never more", "[stability]
                 double sine = 0.0, cosine = 0.0;
                 for (int n = 0; n < 8 * window; ++n)
                 {
-                    shape.advance (0.0, n % 16 == 0);
+                    shape.advance (0.0, 1.0, n % 16 == 0);
                     const double a = 2.0 * std::numbers::pi * hz * n / rate;
                     const double y = channel.process (1.0e-5 * std::sin (a), shape); // under the hiss
                     sine += y * std::sin (a);
@@ -384,7 +430,7 @@ TEST_CASE ("Tape gives back what its filters take, and never more", "[stability]
         }
 }
 
-FOR_EACH_WORN_MODE ("R04 Feedback from 110 % to a lower value dies out in the computed time", "[R04]", diesInTime)
+FOR_EACH_WORN_MODE ("R04 Feedback from 125 % to a lower value dies out in the computed time", "[R04]", diesInTime)
 FOR_EACH_WORN_MODE ("R07 Bounded energy", "[R07]", bounded)
 FOR_EACH_WORN_MODE ("R05 True silence", "[R05]", trueSilence)
 FOR_EACH_WORN_MODE ("R06 No DC builds up", "[R06]", noDc)

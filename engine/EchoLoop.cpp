@@ -171,8 +171,8 @@ void EchoLoop::advanceControls() noexcept
     const bool refresh = tick_ % static_cast<std::uint32_t> (kCoefficientPeriod) == 0;
     if (stale_ && refresh)
         updateCoefficients();
-    worn_.advance (push_, refresh);
-    motion_.advance (refresh, kCoefficientPeriod);
+    worn_.advance (push_, feedback_.value(), refresh);
+    motion_.advance (feedback_.value(), refresh, kCoefficientPeriod);
     ++tick_;
 }
 

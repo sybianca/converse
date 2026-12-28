@@ -19,6 +19,9 @@ compile_commands.json
 *.mp3
 !/tests/fixtures/**/*.wav
 
+# Sounds of the user for the listening sessions: never publish
+/samples/
+
 # Commercial references and their settings: never publish
 /references/
 

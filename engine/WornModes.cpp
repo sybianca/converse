@@ -17,7 +17,7 @@ constexpr double kStageFollowMs = 6000.0; // the same lengths when Time alone mo
 constexpr double kSilence = 1.0e-4;        // -80 dBFS: no hiss under it
 constexpr double kHissRatio = 0.02;        // -34 dB under the signal at Wear 100 %
 constexpr double kLinearNoiseScale = 2.1213203435596424; // brings a linear-interpolated draw to an RMS of 1
-constexpr double kHissFollowMs = 20.0;
+constexpr double kHissFollowMs = 16.0;
 
 // Bucket. The voice is a fourth-order low-pass at 7 kHz.
 constexpr double kBucketHighFromHz = 7000.0, kBucketHighToHz = 1500.0;
@@ -34,6 +34,14 @@ constexpr double kTapeBumpHz = 180.0, kTapeBumpQ = 0.8, kTapeBumpDb = 2.5;
 constexpr double kTapeEmphasis = 2.24, kTapeEmphasisHz = 3000.0; // +7 dB of highs before the saturation, taken back after
 constexpr double kTapeBestFromHz = 80.0, kTapeBestToHz = 2000.0; // where its best kept frequency lies, at any Wear
 constexpr double kTapeRoomCeiling = 0.99995;                     // what the table and the search may miss
+// Tape and Digital when they run away. Nothing of this exists at 104 % of Feedback or under.
+constexpr double kLightFrom = 1.04;      // linear gain
+constexpr double kLowsHz = 600.0;
+// Lows are divided by the rest of Feedback to this power.
+constexpr double kLowsPower = 0.5;
+// Linear gain at which the bump of Tape is gone, and the gentle filter of Digital too: added to the steep one, late by
+// another amount, it takes up to 7.5 dB per pass around 2 kHz.
+constexpr double kFlatTo = 1.12;
 constexpr double kTapeHissHz = 32000.0;
 constexpr double kTapeLossSlotHz = 4.0;    // one loss at most in each slot
 constexpr double kTapeLossLongestMs = 90.0, kTapeLossShortestMs = 35.0;
@@ -128,13 +136,20 @@ void WornShape::prepare (double internalRate, double inputDelay) noexcept
     emphasis_ = FirstOrderCoefficients::highPass (kTapeEmphasisHz, internalRate);
     deemphasis_ = FirstOrderCoefficients::highPass (kTapeEmphasisHz / kTapeEmphasis, internalRate);
     edgeStep_ = kEdgeHz / internalRate;
+    lows_ = FirstOrderCoefficients::lowPass (kLowsHz, internalRate);
+    lows_.high = 0.0;
     for (std::size_t i = 0; i < tapeRooms_.size(); ++i)
     {
         shapeTape (static_cast<double> (i) / (kTapeRooms - 1));
-        double best = 0.0;
+        double best = 0.0, flat = 0.0;
         for (double hz = kTapeBestFromHz; hz <= kTapeBestToHz; hz *= 1.01)
-            best = std::max (best, tapeLow_.gainAt (hz, rate_) * tapeHigh_.gainAt (hz, rate_) * tapeBump_.gainAt (hz, rate_));
+        {
+            const double both = tapeLow_.gainAt (hz, rate_) * tapeHigh_.gainAt (hz, rate_);
+            flat = std::max (flat, both);
+            best = std::max (best, both * tapeBump_.gainAt (hz, rate_));
+        }
         tapeRooms_[i] = kTapeRoomCeiling / best;
+        tapeFlatRooms_[i] = kTapeRoomCeiling / flat;
     }
     stale_ = true;
 }
@@ -216,7 +231,9 @@ void WornShape::updateCoefficients() noexcept
             shapeTape (wear);
             const double place = wear * (kTapeRooms - 1);
             const auto below = std::min (static_cast<std::size_t> (place), tapeRooms_.size() - 2);
-            tapeRoom_ = tapeRooms_[below] + (place - static_cast<double> (below)) * (tapeRooms_[below + 1] - tapeRooms_[below]);
+            const auto along = [&] (const auto& rooms) { return rooms[below] + (place - static_cast<double> (below)) * (rooms[below + 1] - rooms[below]); };
+            tapeRoom_ = along (tapeRooms_);
+            tapeFlatRoom_ = along (tapeFlatRooms_);
             break;
         }
         case Mode::Digital:
@@ -243,9 +260,12 @@ void WornShape::updateCoefficients() noexcept
     stale_ = false;
 }
 
-void WornShape::advance (double push, bool refresh) noexcept
+void WornShape::advance (double push, double feedback, bool refresh) noexcept
 {
     push_ = push;
+    const bool over = feedback > kLightFrom && (mode_ == Mode::Tape || mode_ == Mode::Digital);
+    lowsTaken_ = over ? 1.0 - std::pow (feedback / kLightFrom, -kLowsPower) : 0.0;
+    flat_ = over ? std::min (1.0, (feedback - kLightFrom) / (kFlatTo - kLightFrom)) : 0.0;
     stale_ = stale_ || wear_.moving();
     wear_.next();
     wobble_.next();
@@ -321,6 +341,7 @@ void WornChannel::prepare (double internalRate)
 
 void WornChannel::reset() noexcept
 {
+    lows_.reset();
     level_ = power_ = held_ = 0.0;
     bucketHigh_.reset();
     bucketLow_.reset();
@@ -376,8 +397,16 @@ double WornChannel::bucket (double x, const WornShape& s) noexcept
     return withHiss (x, s.bucketHiss_.linear(), s);
 }
 
+// A shelf: 1 for the highs, less for the lows, never more than 1.
+double WornChannel::lighten (double x, const WornShape& s) noexcept
+{
+    const double lows = lows_.process (x, s.lows_);
+    return s.lowsTaken_ > 0.0 ? x - s.lowsTaken_ * lows : x;
+}
+
 double WornChannel::tape (double x, const WornShape& s) noexcept
 {
+    x = lighten (x, s);
     // Highs saturate first. Written as what the saturation takes away, so that Drive 0 leaves the input as it is.
     // Taken from its primitive between two samples: the raised highs would fold otherwise.
     const double raised = x + (kTapeEmphasis - 1.0) * emphasis_.process (x, s.emphasis_);
@@ -394,16 +423,18 @@ double WornChannel::tape (double x, const WornShape& s) noexcept
 
     x = tapeLow_.process (x, s.tapeLow_);
     x = tapeHigh_.process (x, s.tapeHigh_);
-    x = tapeBump_.process (x, s.tapeBump_);
-    return s.loss_ * s.tapeRoom_ * withHiss (x, s.tapeHiss_.linear(), s);
+    // Between two ways that each have a gain of 1 at most, the gain stays 1 at most.
+    const double bumped = s.tapeRoom_ * tapeBump_.process (x, s.tapeBump_);
+    x = s.flat_ > 0.0 ? bumped + s.flat_ * (s.tapeFlatRoom_ * x - bumped) : bumped;
+    return s.loss_ * withHiss (x, s.tapeHiss_.linear(), s);
 }
 
 double WornChannel::digital (double x, const WornShape& s) noexcept
 {
-    x = clipConverter (x, s.push_);
+    x = clipConverter (lighten (x, s), s.push_);
     const double steep = steep_.process (x, s.steep_), gentle = leaky_.process (x, s.leaky_);
     newest_ = newest_ == 0 ? kPast - 1 : newest_ - 1;
-    past_[static_cast<std::size_t> (newest_)] = s.foldRoom_ * (steep + s.leak_ * (gentle - steep));
+    past_[static_cast<std::size_t> (newest_)] = s.foldRoom_ * (steep + s.leak_ * (1.0 - s.flat_) * (gentle - steep));
 
     for (auto& e : edges_)
         e.age += s.edgeStep_;

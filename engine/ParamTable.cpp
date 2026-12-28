@@ -24,7 +24,7 @@ struct LawPoint
 };
 
 // docs/SPEC.md, "Lois": half the travel reaches 80 %, the next 40 % covers 80 to 102 %.
-constexpr std::array<LawPoint, 4> kFeedbackLaw { { { 0.0, 0.0 }, { 0.5, 80.0 }, { 0.9, 102.0 }, { 1.0, 110.0 } } };
+constexpr std::array<LawPoint, 4> kFeedbackLaw { { { 0.0, 0.0 }, { 0.5, 80.0 }, { 0.9, 102.0 }, { 1.0, 125.0 } } };
 
 double interpolateFeedback (double x, double LawPoint::*from, double LawPoint::*to) noexcept
 {

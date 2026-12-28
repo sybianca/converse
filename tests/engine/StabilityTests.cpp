@@ -70,12 +70,12 @@ struct Runaway
     Engine engine;
     std::array<std::vector<float>, 2> block { std::vector<float> (kBlock), std::vector<float> (kBlock) };
 
-    // The snare, then 10 s in all at 110 %.
+    // The snare, then 10 s in all at 125 %.
     explicit Runaway (const Values& values, double timeMs)
     {
         const auto snare = tools::makeSource (tools::Source::Snare, kRate, 2.0);
         configure (engine, values);
-        configure (engine, { { Id::Time, timeMs }, { Id::Feedback, 110.0 } });
+        configure (engine, { { Id::Time, timeMs }, { Id::Feedback, 125.0 } });
         engine.prepare (kRate, kBlock);
         for (std::size_t start = 0; start < static_cast<std::size_t> (10.0 * kRate); start += kBlock)
         {
@@ -101,7 +101,7 @@ struct Runaway
 };
 } // namespace
 
-TEST_CASE ("R04 Feedback from 110 % to 0 brings silence in one pass", "[R04]")
+TEST_CASE ("R04 Feedback from 125 % to 0 brings silence in one pass", "[R04]")
 {
     for (const auto& setting : loopSettings())
         for (const double ms : { 20.0, 375.0, 2000.0 })
@@ -119,7 +119,7 @@ TEST_CASE ("R04 Feedback from 110 % to 0 brings silence in one pass", "[R04]")
         }
 }
 
-TEST_CASE ("R04 Feedback from 110 % to a lower value dies out in the computed time", "[R04]")
+TEST_CASE ("R04 Feedback from 125 % to a lower value dies out in the computed time", "[R04]")
 {
     for (const double feedback : { 50.0, 80.0, 90.0 })
         for (const double ms : { 100.0, 375.0 })
@@ -174,7 +174,7 @@ TEST_CASE ("R06 No DC builds up", "[R06]")
     // Asymmetric sine: a sine and its second harmonic, peak at -6 dBFS, with no DC of its own; then the same wave
     // standing on a constant, which the loop must reject.
     // R06 is written for Drive 100 %: there the worst second counts. At Drive 0 the clip itself does the bending, and a
-    // loop at 110 % never repeats itself exactly: its waveform wanders under 1 Hz, seen as a mean that changes sign
+    // loop at 125 % never repeats itself exactly: its waveform wanders under 1 Hz, seen as a mean that changes sign
     // from one second to the next. What must not exist is a constant, so the whole minute is averaged; the worst
     // second is printed too.
     for (const double drive : { 100.0, 0.0 })
@@ -182,7 +182,7 @@ TEST_CASE ("R06 No DC builds up", "[R06]")
             for (const double offset : { 0.0, 0.2 })
             {
                 Engine engine;
-                configure (engine, clean ({ { Id::Drive, drive }, { Id::Feedback, 110.0 } }));
+                configure (engine, clean ({ { Id::Drive, drive }, { Id::Feedback, 125.0 } }));
                 engine.prepare (kRate, kBlock);
                 std::array<std::vector<float>, 2> block { std::vector<float> (kBlock), std::vector<float> (kBlock) };
                 constexpr double kPeak = 1.7601725; // of sin a + 0.76 cos 2a, reached downwards
@@ -229,7 +229,7 @@ void boundedEnergy (const Setting& setting, double rate, double seconds, double 
 {
     Engine engine;
     configure (engine, clean (setting.values));
-    configure (engine, { { Id::Feedback, 110.0 }, { Id::Time, timeMs } });
+    configure (engine, { { Id::Feedback, 125.0 }, { Id::Time, timeMs } });
     engine.prepare (rate, kBlock);
     std::array<std::vector<float>, 2> block { std::vector<float> (kBlock), std::vector<float> (kBlock) };
     std::uint32_t seed = 1;

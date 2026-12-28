@@ -38,6 +38,9 @@ void MotionShape::prepare (double internalRate, double inputDelay) noexcept
     fade_ = samplesOf (kFadeMs, rate_);
     offsetRamp_ = samplesOf (kOffsetRampMs, rate_);
     shiftLow_ = SecondOrderCoefficients::highPass (kShiftLowHz, rate_);
+    pitchLow_ = SecondOrderCoefficients::highPass (kPitchLowHz, rate_);
+    floorLow_ = SecondOrderCoefficients::lowPass (kFloorHz, rate_);
+    floorHigh_ = SecondOrderCoefficients::highPass (0.5 * kFloorHz, rate_);
     // No correction of the frequency: the poles were fitted on the bent scale, up to 27 kHz.
     for (std::size_t i = 0; i < shiftPoles_.size(); ++i)
     {
@@ -63,7 +66,7 @@ void MotionShape::reset() noexcept
         }
     for (auto& offset : offsets_)
         offset.reset (offset.target());
-    for (auto* r : { &phaserDepth_, &phaserSharp_, &filterOctave_, &filterSharp_, &shiftHz_, &shiftDepth_, &topOctave_, &filterMix_[0], &filterMix_[1], &filterMix_[2] })
+    for (auto* r : { &phaserDepth_, &phaserSharp_, &filterOctave_, &filterSharp_, &shiftHz_, &shiftDepth_, &topOctave_, &semitones_, &filterMix_[0], &filterMix_[1], &filterMix_[2] })
         r->reset (r->target());
     // Every movement starts when the first sample comes out of the conversion.
     phase_ = -inputDelay_ * settings_.rateHz / rate_;
@@ -89,6 +92,7 @@ void MotionShape::set (const MotionSettings& s) noexcept
     shiftHz_.setTarget (s.shiftHz, ramp_);
     shiftDepth_.setTarget (s.shiftDepth, ramp_);
     topOctave_.setTarget (std::max (0.0, s.semitones / 12.0), ramp_);
+    semitones_.setTarget (s.semitones, ramp_);
 
     for (std::size_t p = 0; p < slots_.size(); ++p)
     {
@@ -182,7 +186,7 @@ void MotionShape::aimCoefficients (bool jump, int samples) noexcept
         top_ = TopCut::Coefficients::at (kTopHz / std::exp2 (uses (MotionEffect::Pitch) ? topOctave_.value() : 0.0), rate_);
 }
 
-void MotionShape::advance (bool refresh, int refreshPeriod) noexcept
+void MotionShape::advance (double feedback, bool refresh, int refreshPeriod) noexcept
 {
     for (auto& place : slots_)
         for (auto& slot : place)
@@ -195,7 +199,7 @@ void MotionShape::advance (bool refresh, int refreshPeriod) noexcept
         }
     for (auto& offset : offsets_)
         offset.next();
-    for (auto* r : { &phaserDepth_, &phaserSharp_, &filterOctave_, &filterSharp_, &shiftHz_, &shiftDepth_, &topOctave_, &filterMix_[0], &filterMix_[1], &filterMix_[2] })
+    for (auto* r : { &phaserDepth_, &phaserSharp_, &filterOctave_, &filterSharp_, &shiftHz_, &shiftDepth_, &topOctave_, &semitones_, &filterMix_[0], &filterMix_[1], &filterMix_[2] })
         r->next();
 
     phase_ += settings_.rateHz / rate_;
@@ -228,7 +232,12 @@ void MotionShape::advance (bool refresh, int refreshPeriod) noexcept
         shiftSin_ = std::sin (kTurn * shiftPhase_);
     }
     if (uses (MotionEffect::Pitch))
+    {
         advancePitch();
+        floor_ = std::clamp ((feedback - kFloorFrom) / (kFloorTo - kFloorFrom), 0.0, 1.0)
+               * std::clamp ((semitones_.value() - kNoFloorSemitones) / (kFullFloorSemitones - kNoFloorSemitones), 0.0, 1.0);
+        still_ = ReadPoint::at (std::max<double> (kPitchBase, delay (MotionPlace::Loop)));
+    }
 }
 
 void MotionChannel::prepare (double internalRate)
@@ -245,6 +254,9 @@ void MotionChannel::clear() noexcept
     shiftTop_.reset();
     shiftLow_.reset();
     pitchTop_.reset();
+    pitchLow_.reset();
+    floorLow_.reset();
+    floorHigh_.reset();
     used_ = false;
 }
 
@@ -272,7 +284,7 @@ double MotionChannel::process (double x, const MotionShape& s, MotionPlace place
     through (MotionEffect::Phaser, [&] (double v) { return phaser (v, s); });
     through (MotionEffect::Filter, [&] (double v) { return filter_.process (v, s.filter_); });
     through (MotionEffect::Shift, [&] (double v) { return shift (v, s); });
-    through (MotionEffect::Pitch, [&] (double v) { return pitch (v, s); });
+    through (MotionEffect::Pitch, [&] (double v) { return pitch (v, s, place); });
     return x;
 }
 
@@ -313,12 +325,19 @@ double MotionChannel::shift (double x, const MotionShape& s) noexcept
     return chain[0] * s.shiftCos_ + chain[1] * s.shiftSin_;
 }
 
-double MotionChannel::pitch (double x, const MotionShape& s) noexcept
+double MotionChannel::pitch (double x, const MotionShape& s, MotionPlace place) noexcept
 {
+    if (place == MotionPlace::Loop)
+        x = pitchLow_.process (x, s.pitchLow_);
     memory_.write (static_cast<float> (pitchTop_.process (x, s.top_)));
     const auto rising = static_cast<std::size_t> (s.rising_);
     const double a = memory_.read (s.grainHeads_[rising]), b = memory_.read (s.grainHeads_[1 - rising]);
-    return b + s.risingWeight_ * (a - b);
+    const double moved = b + s.risingWeight_ * (a - b);
+    if (place == MotionPlace::Post)
+        return moved;
+    const double high = floorHigh_.process (moved, s.floorHigh_);
+    const double low = floorLow_.process (memory_.read (s.still_), s.floorLow_);
+    return s.floor_ > 0.0 ? moved + s.floor_ * (high + low - moved) : moved;
 }
 
 } // namespace converse

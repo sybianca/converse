@@ -51,13 +51,19 @@ public:
     // Shift: under 20 Hz the two side bands no longer part. A sound that falls there and comes back would add up at
     // each pass.
     static constexpr double kShiftLowHz = 25.0;
+    // Pitch in the loop: a sound going down would pile up under what can be heard, and take the room of the rest.
+    static constexpr double kPitchLowHz = 40.0;
+    // Above 100 % of Feedback, a sound going down stops on a floor: what is under it goes round without moving, instead
+    // of leaving the audible range within a few passes. Linear gains between which the floor comes in.
+    static constexpr double kFloorHz = 150.0, kFloorFrom = 1.0, kFloorTo = 1.02;
+    static constexpr double kNoFloorSemitones = -5.0, kFullFloorSemitones = -7.0; // a small fall does without
     static constexpr double kOffsetRampMs = 500.0; // the heads make up for the delay of Pitch: faster would bend the echo
     static constexpr double kLongestGrainMs = 120.0, kHighestSemitones = 13.0;
 
     void prepare (double internalRate, double inputDelay) noexcept; // delay of the conversion, in internal samples
     void reset() noexcept;
     void set (const MotionSettings&) noexcept;
-    void advance (bool refresh, int refreshPeriod) noexcept;
+    void advance (double feedback, bool refresh, int refreshPeriod) noexcept;
 
     bool running (MotionPlace, MotionEffect) const noexcept; // heard, or getting ready to be
     bool idle (MotionPlace) const noexcept;
@@ -108,7 +114,7 @@ private:
     double phase_ = 0.0, shiftPhase_ = 0.0; // turns
     bool wasUsed_ = false;
 
-    LinearRamp<double> phaserDepth_, phaserSharp_, filterOctave_, filterSharp_, shiftHz_, shiftDepth_, topOctave_;
+    LinearRamp<double> phaserDepth_, phaserSharp_, filterOctave_, filterSharp_, shiftHz_, shiftDepth_, topOctave_, semitones_;
     std::array<LinearRamp<double>, 3> filterMix_;
 
     Glide phaserPole_, phaserSharpness_;        // of one stage, and how much of the six is taken off the input
@@ -117,7 +123,9 @@ private:
     double shiftCos_ = 1.0, shiftSin_ = 0.0;
     std::array<double, kShiftPoles> shiftPoles_ {};
     TopCut::Coefficients top_;
-    SecondOrderCoefficients shiftLow_;
+    SecondOrderCoefficients shiftLow_, pitchLow_, floorLow_, floorHigh_;
+    double floor_ = 0.0;
+    ReadPoint still_;
 
     std::array<Grain, 2> grains_;
     std::array<ReadPoint, 2> grainHeads_;
@@ -138,10 +146,10 @@ public:
 private:
     double phaser (double x, const MotionShape&) noexcept;
     double shift (double x, const MotionShape&) noexcept;
-    double pitch (double x, const MotionShape&) noexcept;
+    double pitch (double x, const MotionShape&, MotionPlace) noexcept;
 
     std::array<double, kPhaserStages> phaser_ {};
-    SecondOrderFilter filter_, shiftLow_;
+    SecondOrderFilter filter_, shiftLow_, pitchLow_, floorLow_, floorHigh_;
     std::array<double, kShiftPoles> shift_ {};
     MotionShape::TopCut shiftTop_, pitchTop_;
     DelayLine memory_;

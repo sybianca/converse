@@ -69,7 +69,7 @@ inline constexpr std::array<Info, kCount> kAll { {
     { "mode",           "Mode",             Kind::Choice,  Curve::Linear,           Format::Choice,       0.0,     4.0,     2.0, kModeNames },
     { "time",           "Time",             Kind::Float,   Curve::Log,              Format::Milliseconds, 20.0,    2000.0,  375.0 },
     { "time_sync",      "Time sync",        Kind::Choice,  Curve::Linear,           Format::Choice,       0.0,     21.0,    0.0, kTimeSyncNames },
-    { "feedback",       "Feedback",         Kind::Float,   Curve::FeedbackSegments, Format::Feedback,     0.0,     110.0,   68.0 },
+    { "feedback",       "Feedback",         Kind::Float,   Curve::FeedbackSegments, Format::Feedback,     0.0,     125.0,   68.0 },
     { "mix",            "Mix",              Kind::Float,   Curve::Linear,           Format::Percent,      0.0,     100.0,   35.0 },
     { "drive",          "Drive",            Kind::Float,   Curve::Linear,           Format::Percent,      0.0,     100.0,   30.0 },
     { "wear",           "Wear",             Kind::Float,   Curve::Linear,           Format::Percent,      0.0,     100.0,   55.0 },

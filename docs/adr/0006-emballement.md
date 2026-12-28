@@ -47,3 +47,25 @@ Clean neutre, 110 %, niveau après 30 s : Shift +35 Hz −3,5 dBFS, Shift −120
 R04 est mesuré dans les cinq modes, avec chaque effet en Loop, neutre et aux réglages d’ouverture. Pire cas : −96 dBFS (Bucket et Shift), pour −90 demandés.
 
 Le souffle de Bucket et de Tape suit maintenant le son en 20 ms au lieu de 25. Sa traîne dépassait le seuil avec Bucket et Shift (−83 dBFS). L’écart avec le son écouté est à −72 dB sous celui-ci.
+
+## Essai : un emballement plus franc (branche `trial/wilder-runaway`), à écouter
+
+L’écoute de CNVS-15 a jugé l’emballement trop sage. Trois changements, à accepter ou à refuser ensemble ou séparément.
+
+1. **Feedback va jusqu’à 125 %** au lieu de 110. Seul le dernier dixième de la course change : (0,9, 102) puis (1, 125). Au maximum, un passage ajoute 1,9 dB au lieu de 0,8. R04, R06 et R07 sont mesurés à 125 %, sans changer leurs seuils.
+2. **Tape et Digital s’éclaircissent au-dessus de 104 %.** Jusqu’à 104 %, rien ne change. Au-dessus, sous 600 Hz, le grave monte moins vite que le reste, et la bosse de Tape s’efface, entièrement à 112 %. En Digital, le filtre doux s’efface aussi : ajouté au filtre raide, qui retarde autrement, il retirait jusqu’à 7,5 dB par passage vers 2 kHz. Cette annulation existe toujours sous 104 %. Aucun gain ne dépasse 1 (test).
+3. **Pitch en Loop ne remplit plus l’inaudible.** Un passe-haut à 40 Hz agit dans la boucle, à tout Feedback. Au-dessus de 100 %, une chute de plus de 5 demi-tons s’arrête sur un plancher : ce qui passe sous 150 Hz tourne sans être transposé. Mesure à −12 et 125 % : l’énergie sous 30 Hz est 34 dB sous le reste. **Écart avec la règle du gain de 1** : le son transposé et le plancher s’ajoutent, donc le gain peut dépasser 1. Cela n’arrive qu’au-dessus de 100 % de Feedback, où l’écrêtage borne déjà le niveau.
+
+Caisse claire aux réglages d’ouverture, Time 250 ms, niveau à 11 s et centre du spectre :
+
+| | 110 % avant | 125 % essai |
+| --- | --- | --- |
+| Clean | −13 dBFS, 473 Hz | −6 dBFS, 235 Hz |
+| Bucket | −10, 1 167 | +1, 1 147 |
+| Tape | −11, 185 | −9, 1 636 |
+| Digital | −7, 199 | −4, 583 |
+| Diffuse | −10, 224 | −6, 190 |
+
+Le souffle de Bucket et de Tape suit le son en 16 ms au lieu de 20 : à 125 %, sa traîne dépassait R04 avec Bucket et Shift (−81 dBFS, maintenant −96). L’écart avec le son écouté est à −70 dB sous celui-ci.
+
+Écoute à l’aveugle : `tools/render-samples.mjs`, sur les sons de l’utilisateur, jamais versés au dépôt.

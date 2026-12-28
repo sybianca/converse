@@ -77,12 +77,12 @@ void setUp (Engine& engine, const Values& values)
     engine.prepare (kRate, 128);
 }
 
-// Noise at 0 dBFS, 110 %, everything that resonates at its maximum.
-void bounded (int effect, double place, double seconds, int mode, double worn)
+// Noise at 0 dBFS, 125 %, everything that resonates at its maximum.
+void bounded (int effect, double place, double seconds, int mode, double worn, double semitones = 12.0)
 {
     Engine engine;
-    setUp (engine, with (clean (effect, place), { { Id::Mode, mode }, { Id::Drive, worn }, { Id::Wear, worn }, { Id::Feedback, 110.0 }, { Id::PhaserRes, 100.0 }, { Id::PhaserDepth, 100.0 },
-                                                  { Id::FilterRes, 100.0 }, { Id::ShiftDepth, 100.0 } }));
+    setUp (engine, with (clean (effect, place), { { Id::Mode, mode }, { Id::Drive, worn }, { Id::Wear, worn }, { Id::Feedback, 125.0 }, { Id::PhaserRes, 100.0 }, { Id::PhaserDepth, 100.0 },
+                                                  { Id::FilterRes, 100.0 }, { Id::ShiftDepth, 100.0 }, { Id::PitchSemi, semitones } }));
     float peak = 0.0f;
     bool finite = true;
     play (engine, seconds, [] (std::size_t n) { return static_cast<float> (draw (98, static_cast<std::int64_t> (n))); },
@@ -161,13 +161,13 @@ void neverGrows (int effect, const Values& more)
         CHECK (energy[i] <= energy[i - 1]);
 }
 
-// 10 s at 110 %, then 0: in every mode, as it opens and at Drive, Wear and Wobble 0.
+// 10 s at 125 %, then 0: in every mode, as it opens and at Drive, Wear and Wobble 0.
 void calmsDown (int effect, int mode, bool worn)
 {
     const auto snare = tools::makeSource (tools::Source::Snare, kRate, 1.0);
     Engine engine;
     const Values values = worn ? Values { { Id::Mix, 100.0 }, { Id::MotionType, effect } } : clean (effect, kLoop);
-    setUp (engine, with (values, { { Id::Mode, mode }, { Id::Time, 375.0 }, { Id::Feedback, 110.0 } }));
+    setUp (engine, with (values, { { Id::Mode, mode }, { Id::Time, 375.0 }, { Id::Feedback, 125.0 } }));
     play (engine, 10.0, [&] (std::size_t n) { return n < snare.frames() ? snare.channels[0][n] : 0.0f; }, [] (std::size_t, float) {});
     engine.setParameter (Id::Feedback, 0.0);
     const double wait = 0.375 + (mode == 4 ? 0.5 : 0.25); // Diffuse: SPEC.md, R04
@@ -177,6 +177,33 @@ void calmsDown (int effect, int mode, bool worn)
     std::printf ("R04 | %s in Loop, mode %d, %s | %.1f dBFS | -90\n", nameOf (effect), mode, worn ? "as opened" : "neutral", dbfs (after));
     CAPTURE (mode, worn);
     CHECK (dbfs (after) < -90.0);
+}
+
+TEST_CASE ("Pitch leaves nothing piling up under what can be heard", "[motion]")
+{
+    const auto snare = tools::makeSource (tools::Source::Snare, kRate, 1.0);
+    for (const double semitones : { -12.0, -7.0, -5.0, -1.0 })
+        for (const double feedback : { 95.0, 110.0, 125.0 })
+        {
+            Engine engine;
+            setUp (engine, with (clean (4, kLoop), { { Id::PitchSemi, semitones }, { Id::Time, 250.0 }, { Id::Feedback, feedback } }));
+            AudioBuffer last { kRate, { std::vector<float>() } };
+            play (engine, 12.0, [&] (std::size_t n) { return n < snare.frames() ? snare.channels[0][n] : 0.0f; },
+                  [&] (std::size_t n, float y) { if (static_cast<double> (n) >= 8.0 * kRate) last.channels[0].push_back (y); });
+            const auto s = spectrum (last.channels[0], 0, last.frames(), kRate, false);
+            const double under = decibels (s.band (1.0, 30.0)), heard = decibels (s.band (40.0, 20000.0));
+            std::printf ("Pitch %.0f, Feedback %.0f | under 30 Hz %.1f dB, above 40 Hz %.1f dB | 10 dB apart, or silence\n", semitones, feedback, under, heard);
+            CAPTURE (semitones, feedback, under, heard);
+            CHECK ((under < heard - 10.0 || under < -90.0));
+            if (semitones == -12.0 && feedback > 100.0)
+                CHECK (heard > -40.0); // the fall stops on its floor
+        }
+}
+
+TEST_CASE ("R07 Pitch on its floor stays bounded", "[R07][motion]")
+{
+    for (int mode = 0; mode < 5; ++mode)
+        bounded (4, kLoop, 60.0, mode, mode % 2 == 0 ? 0.0 : 100.0, -12.0);
 }
 
 void trueSilence (int effect)
@@ -194,7 +221,7 @@ void trueSilence (int effect)
 void noDc (int effect)
 {
     Engine engine;
-    setUp (engine, with (clean (effect, kLoop), { { Id::Drive, 100.0 }, { Id::Feedback, 110.0 } }));
+    setUp (engine, with (clean (effect, kLoop), { { Id::Drive, 100.0 }, { Id::Feedback, 125.0 } }));
     double sum = 0.0, worst = 0.0;
     play (engine, 60.0, [] (std::size_t n)
           {
@@ -259,7 +286,7 @@ TEST_CASE ("No effect amplifies, at any frequency and setting", "[motion][stabil
                         const int count = static_cast<int> (0.35 * rate);
                         for (int n = 0; n < count; ++n)
                         {
-                            shape.advance (n % 16 == 0, 16);
+                            shape.advance (1.0, n % 16 == 0, 16);
                             const double y = channel.process (std::sin (2.0 * std::numbers::pi * hz * n / rate), shape, MotionPlace::Loop);
                             if (n > count / 2)
                                 peak = std::max (peak, std::abs (y));

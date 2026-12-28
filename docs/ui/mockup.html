@@ -125,8 +125,8 @@ const $=id=>document.getElementById(id), clamp=(x,a=0,b=1)=>Math.min(b,Math.max(
 const LIN=(a,b)=>({min:a,max:b,to:n=>a+(b-a)*n,from:v=>(v-a)/(b-a)});
 const LOG=(a,b)=>({min:a,max:b,to:n=>a*Math.pow(b/a,n),from:v=>Math.log(v/a)/Math.log(b/a)});
 // Half the travel reaches 80 %, the next 40 % covers 80 to 102 %.
-const FB=[[0,0],[.5,80],[.9,102],[1,110]];
-const SEG=pts=>{const f=(x,i,o)=>{for(let k=1;k<pts.length;k++)if(x<=pts[k][i]||k===pts.length-1){const a=pts[k-1],b=pts[k];return a[o]+(b[o]-a[o])*(x-a[i])/(b[i]-a[i]);}};return{min:0,max:110,to:n=>f(n,0,1),from:v=>f(v,1,0)};};
+const FB=[[0,0],[.5,80],[.9,102],[1,125]];
+const SEG=pts=>{const f=(x,i,o)=>{for(let k=1;k<pts.length;k++)if(x<=pts[k][i]||k===pts.length-1){const a=pts[k-1],b=pts[k];return a[o]+(b[o]-a[o])*(x-a[i])/(b[i]-a[i]);}};return{min:0,max:125,to:n=>f(n,0,1),from:v=>f(v,1,0)};};
 const minus=s=>String(s).replace('-','\u2212');
 const ms=v=>v>=1000?(v/1000).toFixed(2)+' s':(v<100?v.toFixed(1):Math.round(v))+' ms';
 const hz=v=>v>=1000?(v/1000).toFixed(1)+' kHz':Math.round(v)+' Hz', pc=v=>Math.round(v)+' %';

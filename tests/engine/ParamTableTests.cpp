@@ -29,7 +29,7 @@ const Row kSpec[] = {
     { "mode", "Mode", 0, 4, 2, lin },
     { "time", "Time", 20, 2000, 375, lg },
     { "time_sync", "Time sync", 0, 21, 0, lin },
-    { "feedback", "Feedback", 0, 110, 68, Curve::FeedbackSegments },
+    { "feedback", "Feedback", 0, 125, 68, Curve::FeedbackSegments },
     { "mix", "Mix", 0, 100, 35, lin },
     { "drive", "Drive", 0, 100, 30, lin },
     { "wear", "Wear", 0, 100, 55, lin },
@@ -173,7 +173,7 @@ TEST_CASE ("Feedback follows its segments both ways")
 {
     const Info& f = info (Id::Feedback);
     const std::pair<double, double> points[] = { { 0.0, 0.0 }, { 0.25, 40.0 }, { 0.5, 80.0 }, { 0.7, 91.0 },
-                                                 { 0.9, 102.0 }, { 0.95, 106.0 }, { 1.0, 110.0 } };
+                                                 { 0.9, 102.0 }, { 0.95, 113.5 }, { 1.0, 125.0 } };
     for (const auto& [travel, val] : points)
     {
         CHECK (fromNormalized (f, travel) == Catch::Approx (val).margin (1.0e-12));

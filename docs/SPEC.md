@@ -60,7 +60,7 @@ Décision acquise : à Drive, Wear et Wobble nuls, un mode garde sa couleur. Ell
 | Mode | `mode` | Clean, Bucket, Tape, Digital, Diffuse | Tape | choix 0 à 4 |
 | Time | `time` | 20 à 2 000 ms | 375 ms | log |
 | Time sync | `time_sync` | Off, puis 21 notes | Off | choix |
-| Feedback | `feedback` | 0 à 110 % | 68 % | par segments, ci-dessous |
+| Feedback | `feedback` | 0 à 125 % | 68 % | par segments, ci-dessous |
 | Mix | `mix` | 0 à 100 % | 35 % | linéaire |
 | Drive | `drive` | 0 à 100 % | 30 % | linéaire, 0 à 30 dB de poussée |
 | Wear | `wear` | 0 à 100 % | 55 % | linéaire |
@@ -93,7 +93,7 @@ Décision acquise : à Drive, Wear et Wobble nuls, un mode garde sa couleur. Ell
 
 ### Lois
 
-- **Feedback.** Segments entre (course, valeur) : (0, 0), (0,5, 80), (0,9, 102), (1, 110). **40 % de la course couvre 80 à 102 %**, soit 0,3 % par pixel. L’affichage passe à une décimale au-dessus de 80 %. La valeur est un gain linéaire : 100 % vaut 1.
+- **Feedback.** Segments entre (course, valeur) : (0, 0), (0,5, 80), (0,9, 102), (1, 125). **40 % de la course couvre 80 à 102 %**, soit 0,3 % par pixel. L’affichage passe à une décimale au-dessus de 80 %. La valeur est un gain linéaire : 100 % vaut 1.
 - **Time calé au tempo.** 1/64 à 1/1, en droit, pointé et triolet, **rangés par durée** pour que tourner à droite allonge toujours. Règle de Confine ([ADR 0015](https://github.com/sybianca/confine/blob/main/docs/adr/0015-calage-au-tempo.md)) : au-dessus de 2 s la note est divisée par deux, sans tempo 120 BPM s’applique, un écart de tempo de moins de 0,1 % est ignoré. Sous 20 ms elle est doublée. La fenêtre affiche la note et la durée réelle.
 - **Vitesse calée.** Même règle, bornes de 0,02 et 12 Hz.
 - **Mix.** Linéaire, comme Confine : `sortie = direct + Mix × (effet − direct)`, puis Output. Le verrou de Mix est un état d’interface.
@@ -150,10 +150,10 @@ Sauf mention, 48 kHz, blocs de 128, Mix 100 %, ducking à 0. Les seuils repris d
 | R01 | Direct propre et latence nulle | Bruit, tous modes, Mix 0 %, puis Bypass | Différence avec l’entrée | Nulle au bit près, latence déclarée 0 |
 | R02 | Position des répétitions | Impulsion, Clean, Wear et Wobble 0, 20, 375 et 2 000 ms, 44,1 à 192 kHz, Motion Off, Loop et Post | Instant du maximum des 5 premières répétitions | 1 échantillon d’hôte ; 1 ms avec Pitch |
 | R03 | La cinquième est un son nouveau | Phrase, réglages par défaut, chaque mode | Écart spectral par tiers d’octave entre répétitions 1 et 5, ramenées au même niveau LUFS | Au moins 3 dB moyens hors Clean. Clean à Drive, Wear et Wobble 0 : moins de 0,5 dB |
-| R04 | Retour au calme | Caisse claire, Feedback 110 % pendant 10 s, puis 0 % ; chaque mode, chaque effet en Loop | Crête après Time + 250 ms (Diffuse : + 500 ms) | Sous −90 dBFS. Pour un retour à F %, durée au plus 1,1 × passages calculés × Time |
+| R04 | Retour au calme | Caisse claire, Feedback 125 % pendant 10 s, puis 0 % ; chaque mode, chaque effet en Loop | Crête après Time + 250 ms (Diffuse : + 500 ms) | Sous −90 dBFS. Pour un retour à F %, durée au plus 1,1 × passages calculés × Time |
 | R05 | Silence vrai | 5 s de phrase puis 60 s de silence, Feedback 95 %, Time 100 ms, Wear 100 % | Crête de la dernière seconde | Zéro exact en Digital, sous −120 dBFS ailleurs |
-| R06 | Pas de continu | Sinus asymétrique à −6 dBFS, Drive 100 %, Feedback 110 %, 60 s | Moyenne sur 1 s | Sous −60 dBFS |
-| R07 | Énergie bornée | Bruit à 0 dBFS, Feedback 110 %, chaque effet en Loop, résonance 100 %, 10 min | Crête de l’effet avant Output | Au plus +6 dBFS (C), valeurs finies |
+| R06 | Pas de continu | Sinus asymétrique à −6 dBFS, Drive 100 %, Feedback 125 %, 60 s | Moyenne sur 1 s | Sous −60 dBFS |
+| R07 | Énergie bornée | Bruit à 0 dBFS, Feedback 125 %, chaque effet en Loop, résonance 100 %, 10 min | Crête de l’effet avant Output | Au plus +6 dBFS (C), valeurs finies |
 | R08 | Automation sans clic | Sinus 220,25 Hz à −12 dBFS, balayages et 8 sauts par seconde de chaque réglage continu | Énergie au-dessus de 5 kHz, comparée aux deux réglages tenus | Sous −70 dBFS (C) en Clean, Drive et Wear 0 ; au plus +3 dB ailleurs |
 | R09 | Time bouge selon le mode | Sinus 440 Hz, Time de 375 à 250 ms | Hauteur instantanée | Clean, Diffuse : ±5 cents. Bucket : retour en moins de 300 ms. Tape : 0,4 à 1,5 s. Digital : au moins 3 paliers. Aucune rupture de phase |
 | R10 | Modes en rafale | Nappe, un changement toutes les 20 ms pendant 10 s | Saut maximal entre échantillons, sonie avant et après | Au plus 1,5 fois le pire mode tenu, plus 0,002 (C) ; contenu de la ligne conservé |
