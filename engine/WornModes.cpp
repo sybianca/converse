@@ -17,7 +17,7 @@ constexpr double kStageFollowMs = 6000.0; // the same lengths when Time alone mo
 constexpr double kSilence = 1.0e-4;        // -80 dBFS: no hiss under it
 constexpr double kHissRatio = 0.02;        // -34 dB under the signal at Wear 100 %
 constexpr double kLinearNoiseScale = 2.1213203435596424; // brings a linear-interpolated draw to an RMS of 1
-constexpr double kHissFollowMs = 25.0;
+constexpr double kHissFollowMs = 20.0;
 
 // Bucket. The voice is a fourth-order low-pass at 7 kHz.
 constexpr double kBucketHighFromHz = 7000.0, kBucketHighToHz = 1500.0;

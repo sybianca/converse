@@ -161,17 +161,21 @@ void neverGrows (int effect, const Values& more)
         CHECK (energy[i] <= energy[i - 1]);
 }
 
-void calmsDown (int effect)
+// 10 s at 110 %, then 0: in every mode, as it opens and at Drive, Wear and Wobble 0.
+void calmsDown (int effect, int mode, bool worn)
 {
     const auto snare = tools::makeSource (tools::Source::Snare, kRate, 1.0);
     Engine engine;
-    setUp (engine, with (clean (effect, kLoop), { { Id::Time, 375.0 }, { Id::Feedback, 110.0 } }));
+    const Values values = worn ? Values { { Id::Mix, 100.0 }, { Id::MotionType, effect } } : clean (effect, kLoop);
+    setUp (engine, with (values, { { Id::Mode, mode }, { Id::Time, 375.0 }, { Id::Feedback, 110.0 } }));
     play (engine, 10.0, [&] (std::size_t n) { return n < snare.frames() ? snare.channels[0][n] : 0.0f; }, [] (std::size_t, float) {});
     engine.setParameter (Id::Feedback, 0.0);
+    const double wait = 0.375 + (mode == 4 ? 0.5 : 0.25); // Diffuse: SPEC.md, R04
     double after = 0.0;
-    play (engine, 1.625, [] (std::size_t) { return 0.0f; },
-          [&] (std::size_t n, float y) { if (static_cast<double> (n) >= 0.625 * kRate) after = std::max (after, static_cast<double> (std::abs (y))); });
-    std::printf ("R04 | %s in Loop | %.1f dBFS | -90\n", nameOf (effect), dbfs (after));
+    play (engine, wait + 1.0, [] (std::size_t) { return 0.0f; },
+          [&] (std::size_t n, float y) { if (static_cast<double> (n) >= wait * kRate) after = std::max (after, static_cast<double> (std::abs (y))); });
+    std::printf ("R04 | %s in Loop, mode %d, %s | %.1f dBFS | -90\n", nameOf (effect), mode, worn ? "as opened" : "neutral", dbfs (after));
+    CAPTURE (mode, worn);
     CHECK (dbfs (after) < -90.0);
 }
 
@@ -218,7 +222,7 @@ void noDc (int effect)
     TEST_CASE (name ", Shift", tag "[motion]") { constexpr int effect = kShift; call; } \
     TEST_CASE (name ", Pitch", tag "[motion]") { constexpr int effect = kPitch; call; }
 
-FOR_EACH_EFFECT ("R04 Motion lets the echo go silent", "[R04]", calmsDown (effect))
+FOR_EACH_EFFECT ("R04 Motion lets the echo go silent", "[R04]", for (int mode = 0; mode < 5; ++mode) for (const bool worn : { false, true }) calmsDown (effect, mode, worn))
 FOR_EACH_EFFECT ("R05 True silence with Motion", "[R05]", trueSilence (effect))
 FOR_EACH_EFFECT ("R06 No DC builds up with Motion", "[R06]", noDc (effect))
 FOR_EACH_EFFECT ("R07 Bounded energy for 10 min in Loop", "[R07]", bounded (effect, kLoop, 600.0, 0, 0.0))

@@ -171,5 +171,38 @@ const cnvs14 = {
     ],
 };
 
-export const listeningSets = { 'cnvs-11': cnvs11, 'cnvs-12': cnvs12, 'cnvs-13': cnvs13, 'cnvs-13-bucket': cnvs13Bucket, 'cnvs-14': cnvs14 };
-export const latestSet = 'cnvs-14';
+// Feedback turned at a steady pace from 90 to 110 %, along the law of SPEC.md.
+const lawOfFeedback = (travel) => (travel <= 0.9 ? 80 + (travel - 0.5) * 55 : 102 + (travel - 0.9) * 80);
+const kTravelAt90 = 0.5 + 10 / 55;
+const turnUp = (from, to) => {
+    const steps = [];
+    for (let i = 0; i <= Math.round((to - from) * 100); ++i)
+        steps.push('--at', (from + i / 100).toFixed(2), `feedback=${lawOfFeedback(kTravelAt90 + (1 - kTravelAt90) * i / ((to - from) * 100)).toFixed(3)}`);
+    return steps;
+};
+const runaway = (name, title, question, settings, items = eachMode([])) => ({
+    source: 'snare', name, tail: 16, base: ['time=250', 'mix=50', ...settings], title: `Caisse claire : ${title}`, question, items,
+});
+
+const cnvs15 = {
+    title: 'Converse · CNVS-15, l’emballement et le calme',
+    intro: 'Cinq groupes sur la caisse claire. Commence à volume modéré : ces extraits montent. Dans chacun, Feedback revient à 0 d’un seul geste à la fin.',
+    groups: [
+        runaway('approach', 'Feedback tourné de 90 à 110 % en 8 s, tenu jusqu’à 12 s, puis 0', 'Le bouton avance à vitesse constante. L’approche des 100 % est-elle jouable : sens-tu le moment où l’écho bascule ? Dans quel extrait ne bascule-t-il pas assez ?',
+            [...['feedback=90'], ...turnUp(0, 8), '--at', '12', 'feedback=0']),
+        runaway('held-104', 'Feedback 104, puis 0 à 12 s', 'Clean t’avait paru « trop linéaire » à 104 %, sans usure. Ici, tout est aux réglages d’ouverture. Dans quel extrait le son évolue-t-il, dans lequel se fige-t-il ou s’éteint-il ?',
+            ['feedback=104', '--at', '12', 'feedback=0']),
+        runaway('held-110', 'Feedback 110, puis 0 à 12 s', 'Le maximum. L’emballement est-il franc dans chaque extrait ? Le calme revient-il assez vite ?',
+            ['feedback=110', '--at', '12', 'feedback=0']),
+        runaway('neutral-104', 'Clean à 104 %, sans usure ou avec', 'Trois Clean. Lequel est vivant, lequel est trop régulier ?',
+            ['mode=Clean', 'feedback=104', '--at', '12', 'feedback=0'],
+            [['still', 'Drive, Wear et Wobble à 0', ['drive=0', 'wear=0', 'wobble=0']], ['wobble', 'Wobble 35 seul', ['drive=0', 'wear=0']], ['worn', 'Drive 30, Wear 25, Wobble 35', ['wear=25']]]),
+        runaway('motion', 'Clean à 110 %, avec Shift ou Pitch dans la boucle, puis 0 à 12 s', 'L’écho se transforme en montant. Lequel est un son nouveau, lequel va trop loin ?',
+            ['mode=Clean', 'drive=0', 'wear=0', 'wobble=0', 'feedback=110', '--at', '12', 'feedback=0'],
+            [['shift-up', 'Shift +35 Hz', ['motion_type=Shift']], ['shift-down', 'Shift −120 Hz', ['motion_type=Shift', 'shift_hz=-120']],
+                ['pitch-octave', 'Pitch −12', ['motion_type=Pitch', 'pitch_semi=-12']], ['pitch-up', 'Pitch +1', ['motion_type=Pitch', 'pitch_semi=1']]]),
+    ],
+};
+
+export const listeningSets = { 'cnvs-11': cnvs11, 'cnvs-12': cnvs12, 'cnvs-13': cnvs13, 'cnvs-13-bucket': cnvs13Bucket, 'cnvs-14': cnvs14, 'cnvs-15': cnvs15 };
+export const latestSet = 'cnvs-15';

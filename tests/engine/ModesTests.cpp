@@ -299,6 +299,27 @@ void calmsDown (int mode)
     }
 }
 
+// 10 s at 110 %, then back to F %: docs/ARCHITECTURE.md, Fin de l'echo.
+void diesInTime (int mode)
+{
+    const auto snare = tools::makeSource (tools::Source::Snare, 48000.0, 1.0);
+    for (const bool worn : { false, true })
+        for (const double feedback : { 50.0, 80.0, 90.0 })
+        {
+            constexpr double kTime = 0.25;
+            Run run (with (worn ? asOpened (mode) : still (mode), { { Id::Time, 1000.0 * kTime }, { Id::Feedback, 110.0 } }), 48000.0);
+            run.play (10.0, [&] (std::size_t n) { return n < snare.frames() ? snare.channels[0][n] : 0.0f; }, [] (std::size_t, float) {});
+            run.engine.setParameter (Id::Feedback, feedback);
+            const double limit = 1.1 * (std::ceil (90.0 / -dbfs (feedback / 100.0)) + 1.0) * kTime;
+            double last = 0.0;
+            run.play (1.5 * limit, [] (std::size_t) { return 0.0f; },
+                      [&] (std::size_t n, float y) { if (dbfs (static_cast<double> (std::abs (y))) >= -90.0) last = static_cast<double> (n) / 48000.0; });
+            std::printf ("R04 | %s, %s, back to %.0f %% | %.2f s | %.2f s\n", kNames[static_cast<std::size_t> (mode)], worn ? "as opened" : "neutral", feedback, last, limit);
+            CAPTURE (worn, feedback, last, limit);
+            CHECK (last <= limit);
+        }
+}
+
 void sameTwice (int mode)
 {
     const auto x = tools::makeSource (tools::Source::Phrase, 48000.0, 3.0);
@@ -323,6 +344,7 @@ void sameTwice (int mode)
 TEST_CASE ("R03 The fifth repeat equals the first, Clean", "[R03][modes]") { fifthIsNew (kClean); }
 FOR_EACH_WORN_MODE ("R03 The fifth repeat is a new sound", "[R03]", fifthIsNew)
 FOR_EACH_WORN_MODE ("R04 Feedback from 110 % to 0 brings silence in one pass", "[R04]", calmsDown)
+FOR_EACH_WORN_MODE ("R04 Feedback from 110 % to a lower value dies out in the computed time", "[R04]", diesInTime)
 FOR_EACH_WORN_MODE ("R07 Bounded energy", "[R07]", bounded)
 FOR_EACH_WORN_MODE ("R05 True silence", "[R05]", trueSilence)
 FOR_EACH_WORN_MODE ("R06 No DC builds up", "[R06]", noDc)
