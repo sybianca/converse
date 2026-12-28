@@ -11,7 +11,7 @@ Version du 28 décembre 2026, avant tout code audio. **Acquis** : ce que le cahi
 | 1 | « Un défaut disparaît quand son réglage revient à zéro », mais Bucket doit rester sombre et Digital granuleux | **Décidé le 28 décembre 2026.** Chaque mode garde sa **voix**, toujours présente. Seules les **dégradations** (Drive, Wear, Wobble) s’annulent à 0 | Donné |
 | 2 | Glisser la première répétition verticalement règle Feedback, mais la hauteur de cette répétition ne dépend pas de Feedback | Le geste reste. Pendant qu’il dure, une pente pointillée relie les répétitions et la valeur s’affiche | Non |
 | 3 | Ramener le calme d’un seul geste, avec Time jusqu’à 2 s | Feedback à 0 laisse finir un passage : jusqu’à 2 s | Non |
-| 4 | Le ducking est au cœur du geste musical, mais son défaut est 0 et les presets de Confine le laissent à 0 | Défaut et presets à 0, comme Confine | Oui |
+| 4 | Le ducking est au cœur du geste musical, mais son défaut est 0 et les presets de Confine le laissent à 0 | **Décidé le 28 décembre 2026.** Défaut et presets d’usine à 0, comme Confine : le ducking s’active à la main | Donné |
 | 5 | Trois réglages par effet, mais Filter demande aussi trois types | Trois potentiomètres, plus un sélecteur Type à place fixe | Non |
 | 6 | L’orange signale l’auto-oscillation, mais des filtres serrés l’empêchent au-delà de 100 % | Orange seulement si le gain de boucle estimé atteint 1. Sinon la fenêtre affiche « Held back by the filters » | Non |
 | 7 | Release doit suffire pour des phrases lentes, et reprendre la plage de Confine | **Décidé le 28 décembre 2026.** Course prolongée à 3 000 ms, [seul écart](#release-et-phrases-lentes) avec Confine | Donné |
@@ -121,7 +121,7 @@ Baisse minimale entre deux notes, à Effect 100 %. La valeur visée est 24 dB : 
 - Valeurs lues en début de bloc, lissées ensuite. Un changement de mode en attente est remplacé par le plus récent.
 - État XML de racine `Converse`, attribut `stateVersion` à 1, valeurs réelles par identifiant. Valeur hors plage bornée, identifiant inconnu ignoré, absent ramené au défaut, version supérieure refusée sans rien modifier.
 - La session garde aussi les deux cases A/B, la case active, le nom du preset et le verrou de Mix. Ni l’audio, ni Undo.
-- Un preset rappelle tout sauf Bypass, et Mix s’il est verrouillé. Presets dans un dossier propre à Converse, extension `.converse`.
+- Un preset rappelle tout sauf Bypass, et Mix s’il est verrouillé. Les presets d’usine ont Effect et Dry à 0 : en charger un coupe donc le ducking, comme dans Confine. Un preset utilisateur garde les réglages de ducking enregistrés. Presets dans un dossier propre à Converse, extension `.converse`.
 - Undo : un geste, une étape. Un historique par case A/B.
 
 ## Dix réglages d’écoute
@@ -209,4 +209,4 @@ Deux lignes indépendantes, motifs rythmiques, accentuation, éditeur de séquen
 
 - [x] **Voix à zéro** (contradiction 1) : oui, chaque mode garde sa couleur. Décidé le 28 décembre 2026.
 - [x] **Release** : course prolongée à 3 000 ms, défaut de 150 ms inchangé. Décidé le 28 décembre 2026.
-- [ ] **Presets et ducking** : les presets d’usine peuvent-ils activer le ducking, puisqu’il porte le geste principal ?
+- [x] **Presets et ducking** : aucun preset d’usine n’active le ducking. Décidé le 28 décembre 2026.

@@ -5,7 +5,7 @@ Les identifiants R renvoient aux [exigences](SPEC.md#exigences-mesurables). Une 
 ## J0. Conception
 
 - [x] **CNVS-01 Maquette et documents.** Interactions vérifiées par `tools/check-mockup.mjs`, chiffres par `tools/design-checks.mjs`.
-- [ ] **CNVS-02 Accord** sur les trois [questions ouvertes](SPEC.md#questions-ouvertes). Voix à zéro et Release : décidées. Reste le ducking dans les presets. Fin : réponses notées dans SPEC.md.
+- [x] **CNVS-02 Accord** sur les trois [questions ouvertes](SPEC.md#questions-ouvertes) : voix gardée à zéro, Release jusqu’à 3 000 ms, aucun preset d’usine avec ducking.
 
 ## J1. Prototypes sonores
 
@@ -43,7 +43,7 @@ Moteur sans JUCE et rendu hors ligne. Aucun travail d’interface avant la fin d
 
 ## J5. Presets et diffusion
 
-- [ ] **CNVS-50 Presets d’usine.** *Fin : écoute des dix réglages, sonie à 3 LU près hors emballement, aucun dépassement de 0 dBFS.*
+- [ ] **CNVS-50 Presets d’usine.** *Fin : Effect et Dry à 0 dans tous (test), écoute des dix réglages, sonie à 3 LU près hors emballement, aucun dépassement de 0 dBFS.*
 - [ ] **CNVS-51 Recette finale** dans Live et Reaper, macOS arm64 puis Intel. *Fin : matrice prévu, compilé, validé, remplie dans ARCHITECTURE.md.*
 
 ## Essais demandés et étapes

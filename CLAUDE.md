@@ -10,7 +10,7 @@
 Si deux sources se contredisent, ou si une exigence est infaisable, arrête-toi et dis-le. Ne tranche pas en silence.
 
 ## État
-Conception terminée, aucun code audio. Ne commence pas le plugin avant l’accord sur les questions ouvertes de docs/SPEC.md. Les prototypes sonores passent avant l’interface.
+Conception terminée, aucun code audio. Les questions ouvertes de docs/SPEC.md sont tranchées. Prochaine étape : CNVS-10. Les prototypes sonores passent avant l’interface.
 
 ## Famille
 Confine, Contort et Convect sont en lecture seule. Aucun chemin vers eux dans la compilation. Le code repris est copié avec sa notice et sa révision. Pour le ducking, le code de Confine fait foi, pas sa maquette. Seul écart accepté : Release va jusqu’à 3 000 ms.
@@ -31,7 +31,7 @@ docs/adr/  une page par décision qui s’écarte des documents
 - Chaque mode garde sa voix à Drive, Wear et Wobble nuls : Bucket sombre, Digital granuleux. Clean seul est neutre.
 - Quantification par troncature vers zéro, jamais par arrondi. Aucun souffle sans signal. Tirages à graine fixe.
 - Le direct n’est jamais converti, filtré ni saturé. Latence déclarée : 0.
-- La réduction du ducking n’entre jamais dans la boucle.
+- La réduction du ducking n’entre jamais dans la boucle. Aucun preset d’usine ne l’active.
 
 ## Thread audio : interdits absolus
 - allocation, libération, verrou, entrée-sortie, journalisation, exception
