@@ -26,7 +26,7 @@ Moteur sans JUCE et rendu hors ligne. Aucun travail d’interface avant la fin d
   - **Bucket** « cranté » sur le geste lent (2/5) : départ adouci, puis retiré. À la réécoute, « difficile à dire » : l’original est préféré sur le geste lent (5/5 contre 3/5), l’essai sur l’ondulation (5/5 contre 4/5, « rien de certain »).
   - **Digital** « sifflement aliasé » (2/5 sur le saut, 5/5 sur l’aller et retour) : le sifflement, vers 10,6 kHz, est présent avant tout mouvement de Time. C’est le repliement du mode. **Décidé : gardé tel quel.**
   - **Ondulation continue** : Clean 5/5, Digital et Tape 2/5. Geste extrême, laissé tel quel.
-- [x] **CNVS-14 Motion, Loop contre Post.** Quatre effets, deux positions. *Fin : R07 avec résonance et Feedback au maximum, R14. **Écoute : huit paires Loop et Post à niveau égal.** Dire si un chorus manque vraiment.* Détails dans l’[ADR 0005](adr/0005-motion.md). R14 est jugé en Clean, un cycle par répétition : **accord attendu**. Charge au pire : 4,4 % d’un cœur, à surveiller pour R24.
+- [x] **CNVS-14 Motion, Loop contre Post.** Quatre effets, deux positions. *Fin : R07 avec résonance et Feedback au maximum, R14. **Écoute : huit paires Loop et Post à niveau égal.** Dire si un chorus manque vraiment.* Détails dans l’[ADR 0005](adr/0005-motion.md). R14 est jugé en Clean, un cycle par répétition : **accepté**. Charge au pire : 4,4 % d’un cœur, à surveiller pour R24.
   - **Écoute du 28 décembre 2026, à l’aveugle et à niveau égal.** Aucun extrait sous 3/5. Post est préféré pour Phaser et Filter (5/5 contre 3 ou 4) et pour Pitch +12 (5/5, « très beau », contre 3/5, « un peu trop »). Loop est préféré pour Shift (5/5, « encore meilleur », « belle texture »). Pitch −5 : « très difficile à départager ».
   - **Filter en Loop** « un peu court » sur la nappe : à Resonance 45, la division par la résonance retire 10 dB par passage sous la coupure, en plus de Feedback. **Décidé : 20 % par défaut**, soit 3,4 dB par passage. La course ne change pas.
   - Aucun chorus réclamé dans les notes ; la question reste ouverte.
@@ -40,7 +40,7 @@ Moteur sans JUCE et rendu hors ligne. Aucun travail d’interface avant la fin d
   - **À reprendre : Diffuse sur un synthé tenu « sonne faux »** (2/5, puis 4/5). La boucle ne désaccorde pas : 10 cents au plus au huitième passage à Wobble 35, moins que Digital (37) et Tape (26). Ce synthé enchaîne trois accords qui se heurtent au demi-ton, et un écho long les superpose. **Écoute des cinq modes : Diffuse n’est pas en cause** (5/5, comme Digital ; Clean et Bucket 4/5, Tape 3/5, « un poil trop dissonant »). Dans Diffuse, Wobble 0 est préféré à 35 (5/5 contre 3) et à un écho plus court (4/5, « manque d’écho »). Aucun changement de son ; pour les dix réglages, essayer un Wobble faible sur les accords tenus.
   - **Digital sous 104 %** perdait jusqu’à 7,5 dB par passage vers 2 kHz, par annulation entre deux filtres. Essai, [ADR 0003](adr/0003-modes-uses.md) : préféré dans 3 paires sur 6 (basse, synthé, voix), l’actuel dans 2 (batterie, « du détail », « de très peu »), 1 égalité (piano, 5/5, « je perçois de l’aliasing mais j’aime bien »). **Gardé.**
 
-**Point d’arrêt.** J2 commence quand les écoutes de J1 sont acceptées.
+**J1 clos le 28 décembre 2026.** Écoutes acceptées par l’utilisateur. CI du commit `81eae9f` : Linux et Windows réussis ; macOS en attente d’une machine chez GitHub, jamais exécuté à ce jour. Les mêmes tests passent sur le Mac de développement.
 
 ## J2. Moteur complet
 

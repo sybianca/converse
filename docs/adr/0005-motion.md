@@ -23,7 +23,7 @@ Statut : acceptée le 28 décembre 2026 (CNVS-14). **Les valeurs sonores restent
 
 ## R14 : deux façons de mesurer
 
-SPEC demande la mesure avec les réglages par défaut. Deux causes étrangères à Loop et Post la brouillent : à 0,30 Hz, l’effet n’est pas au même endroit de son cycle à la première et à la cinquième répétition ; et Tape assombrit la cinquième répétition, où il reste donc moins à transformer.
+SPEC demandait la mesure avec les réglages par défaut. Deux causes étrangères à Loop et Post la brouillent : à 0,30 Hz, l’effet n’est pas au même endroit de son cycle à la première et à la cinquième répétition ; et Tape assombrit la cinquième répétition, où il reste donc moins à transformer.
 
 Le test juge le même seuil en Clean, avec un cycle par répétition (0,5 Hz, Time à 2 s). Rapport de l’écart à la cinquième répétition sur l’écart à la première :
 
@@ -34,7 +34,7 @@ Le test juge le même seuil en Clean, avec un cycle par répétition (0,5 Hz, Ti
 | Shift | 3,20 | 1,02 | **1,78** | 0,92 |
 | Pitch | 3,43 | 0,89 | 2,64 | 0,92 |
 
-En gras, hors du seuil. **Cette condition de mesure attend l’accord de l’utilisateur.**
+En gras, hors du seuil. **Condition de mesure acceptée par l’utilisateur le 28 décembre 2026**, à la clôture de J1.
 
 ## Ce qui manque encore
 
