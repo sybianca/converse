@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The echo: conversions, two heads on one line per channel, and everything that wears the sound at each pass.
-// Order of a pass: input + return, Low cut, High cut, what the mode does (Drive, Wear), DC blocker, soft clip, line.
+// Order of a pass: input + return, Low cut, High cut, what the mode does (Drive, Wear), Motion if in the loop,
+// DC blocker, soft clip, line. Motion after the loop comes on what the output head reads.
 // Every stage has a small-signal gain of 1 at most, so 100 % of Feedback is the exact limit.
 #pragma once
 
@@ -12,6 +13,7 @@
 #include "DelayLine.h"
 #include "HeadPath.h"
 #include "LoopFilters.h"
+#include "Motion.h"
 #include "Ramp.h"
 #include "WornModes.h"
 
@@ -31,6 +33,7 @@ public:
         double drive = 0.0, wear = 0.0, wobble = 0.0; // 0 to 1
         double lowCutHz = 0.0;  // 0: off
         double highCutHz = 0.0; // 0: off
+        MotionSettings motion;
     };
 
     void prepare (double hostRate, double longestTimeMs);
@@ -59,6 +62,7 @@ private:
         SecondOrderFilter lowCut, highCut;
         FirstOrderFilter wearLow, wearHigh;
         WornChannel worn;
+        MotionChannel loopMotion, postMotion;
         DcBlocker dc;
         void clearFilters() noexcept;
     };
@@ -72,12 +76,13 @@ private:
 
     void advanceControls() noexcept;
     void updateCoefficients() noexcept;
-    static Heads aim (const HeadPath::Position&, double advance, double most) noexcept; // `most`: as a share of the delay
+    static Heads aim (const HeadPath::Position&, double lag, double most, double taken) noexcept; // `most`: as a share of the delay
     float pass (Channel&, double x) noexcept;
 
     std::array<Channel, kChannels> channels_;
     Mode mode_ = Mode::Clean;
     WornShape worn_;
+    MotionShape motion_;
     HeadPath path_;
     double rate_ = 96000.0; // internal
     int factor_ = 2;

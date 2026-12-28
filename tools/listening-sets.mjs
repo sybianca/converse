@@ -148,5 +148,28 @@ const cnvs13Bucket = {
     })),
 };
 
-export const listeningSets = { 'cnvs-11': cnvs11, 'cnvs-12': cnvs12, 'cnvs-13': cnvs13, 'cnvs-13-bucket': cnvs13Bucket };
-export const latestSet = 'cnvs-13-bucket';
+// Loop against Post, everything else at the opening settings.
+const loopAndPost = (source, name, title, settings, question) => ({
+    source, name, tail: 6, base: [...kOpening, ...settings], title, question,
+    items: [['loop', 'Loop : chaque répétition est transformée à nouveau', ['motion_place=Loop']],
+        ['post', 'Post : toutes les répétitions reçoivent la même transformation', ['motion_place=Post']]],
+});
+const kWhich = 'Dans quel extrait la transformation s’accumule-t-elle ? Lequel préfères-tu ?';
+
+const cnvs14 = {
+    title: 'Converse · CNVS-14, Motion : Loop contre Post',
+    intro: 'Huit paires : quatre effets, deux sources chacun, dans le mode d’ouverture (Tape). Loop et Post sont tirés au sort. La référence est la source sans écho. À la fin, une question d’ensemble : un chorus manque-t-il vraiment ?',
+    groups: [
+        loopAndPost('pad', 'phaser', 'Phaser sur nappe, réglages par défaut', ['motion_type=Phaser'], kWhich),
+        loopAndPost('phrase', 'phaser', 'Phaser sur phrase, Depth 100, Resonance 60, un cycle en 2 s', ['motion_type=Phaser', 'phaser_depth=100', 'phaser_res=60', 'motion_rate=0.5'], kWhich),
+        loopAndPost('pad', 'filter', 'Filter sur nappe, passe-bas par défaut', ['motion_type=Filter'], `${kWhich} L’écho disparaît-il trop vite dans l’un des deux ?`),
+        loopAndPost('drums', 'filter', 'Filter sur batterie, passe-bande à 1 200 Hz', ['motion_type=Filter', 'filter_type=BP', 'filter_freq=1200', 'motion_rate=0.5'], kWhich),
+        loopAndPost('phrase', 'shift', 'Shift sur phrase, +35 Hz', ['motion_type=Shift'], kWhich),
+        loopAndPost('snare', 'shift', 'Shift sur caisse claire, −120 Hz, Feedback 85', ['motion_type=Shift', 'shift_hz=-120', 'feedback=85'], kWhich),
+        loopAndPost('phrase', 'pitch', 'Pitch sur phrase, +12 demi-tons', ['motion_type=Pitch'], `${kWhich} Le grain est-il plaisant ou gênant ?`),
+        loopAndPost('drums', 'pitch', 'Pitch sur batterie, −5 demi-tons, grain de 22 ms', ['motion_type=Pitch', 'pitch_semi=-5', 'pitch_grain=22'], `${kWhich} Le grain est-il plaisant ou gênant ?`),
+    ],
+};
+
+export const listeningSets = { 'cnvs-11': cnvs11, 'cnvs-12': cnvs12, 'cnvs-13': cnvs13, 'cnvs-13-bucket': cnvs13Bucket, 'cnvs-14': cnvs14 };
+export const latestSet = 'cnvs-14';

@@ -52,6 +52,9 @@ std::string whyUnavailable (params::Id id)
     {
         case Id::Mode: case Id::Time: case Id::TimeSync: case Id::Feedback: case Id::Mix: case Id::Drive: case Id::Wear:
         case Id::Wobble: case Id::LowCut: case Id::HighCut: case Id::Output: case Id::Bypass:
+        case Id::MotionType: case Id::MotionPlace: case Id::MotionRate: case Id::MotionSync: case Id::PhaserDepth: case Id::PhaserRes:
+        case Id::FilterType: case Id::FilterFreq: case Id::FilterRes: case Id::ShiftHz: case Id::ShiftDepth: case Id::PitchSemi:
+        case Id::PitchFine: case Id::PitchGrain:
             return {};
         default:
             return "the engine does not use \"" + std::string (info.id) + "\" yet";

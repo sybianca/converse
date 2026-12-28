@@ -81,6 +81,8 @@ Passer de l’un à l’autre est un fondu de 50 ms. En Loop, le contenu déjà 
 - **Shift** : décalage de fréquence à bande latérale unique, par paire de passe-tout récursifs. Pas de retard fixe, mais une dispersion dans le grave à mesurer.
 - **Pitch** : deux têtes glissantes et fondu entre grains. Son retard moyen vaut la moitié du grain à l’octave.
 
+Réalisé en CNVS-14, valeurs et ajouts dans l’[ADR 0005](adr/0005-motion.md).
+
 ## Stabilité
 
 **Règle : tous les étages de la boucle ont un gain maximal de 1 à petit signal.** Feedback à 100 % est alors la limite exacte, dans tous les modes et à tout réglage. Au-delà, l’écrêtage borne l’énergie.

@@ -80,6 +80,23 @@ void Engine::updateTargets() noexcept
     loop.wobble = share (Id::Wobble);
     loop.lowCutHz = parameter (Id::LowCut) < params::kLowCutOffBelowHz ? 0.0 : parameter (Id::LowCut);
     loop.highCutHz = parameter (Id::HighCut) > params::kHighCutOffAboveHz ? 0.0 : parameter (Id::HighCut);
+
+    auto& motion = loop.motion;
+    motion.effect = static_cast<MotionEffect> (static_cast<int> (parameter (Id::MotionType)));
+    motion.place = static_cast<MotionPlace> (static_cast<int> (parameter (Id::MotionPlace)));
+    const auto& rate = params::info (Id::MotionRate);
+    const int note = static_cast<int> (parameter (Id::MotionSync));
+    motion.rateHz = note > 0 ? tempo::noteRateHz (note, bpm_, rate.min, rate.max) : parameter (Id::MotionRate);
+    motion.phaserDepth = share (Id::PhaserDepth);
+    motion.phaserResonance = share (Id::PhaserRes);
+    motion.filterType = static_cast<FilterType> (static_cast<int> (parameter (Id::FilterType)));
+    motion.filterHz = parameter (Id::FilterFreq);
+    motion.filterResonance = share (Id::FilterRes);
+    motion.shiftHz = parameter (Id::ShiftHz);
+    motion.shiftDepth = share (Id::ShiftDepth);
+    motion.semitones = parameter (Id::PitchSemi) + parameter (Id::PitchFine) / 100.0;
+    motion.grainMs = parameter (Id::PitchGrain);
+    motion.timeMs = loop.timeMs;
     loop_.set (loop);
     makeup_.setTarget (static_cast<float> (driveMakeup (loop.mode, loop.drive)), rampLength_);
 

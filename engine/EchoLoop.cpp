@@ -10,7 +10,7 @@ namespace converse
 namespace
 {
 constexpr double kRampMs = 20.0;
-constexpr std::uint32_t kCoefficientPeriod = 16; // internal samples between two updates of a moving filter
+constexpr int kCoefficientPeriod = 16; // internal samples between two updates of a moving filter
 constexpr double kLagOfTime = 0.1; // Diffuse needs half of it at rest; its lag is slower than Time to come down
 constexpr double kDcCornerHz = 5.0;
 
@@ -74,6 +74,7 @@ void EchoLoop::Channel::clearFilters() noexcept
     wearLow.reset();
     wearHigh.reset();
     worn.reset();
+    loopMotion.clear();
     dc.reset();
 }
 
@@ -88,10 +89,13 @@ void EchoLoop::prepare (double hostRate, double longestTimeMs)
         channel.converter.prepare (factor_);
         channel.line.prepare (longest);
         channel.worn.prepare (rate_);
+        channel.loopMotion.prepare (rate_);
+        channel.postMotion.prepare (rate_);
         channel.dc.prepare (rate_, kDcCornerHz);
     }
     const int headStart = channels_[0].converter.roundTripLatency() * factor_;
     headStart_ = headStart;
+    motion_.prepare (rate_, 0.5 * headStart);
     path_.prepare (rate_, headStart);
     worn_.prepare (rate_, 0.5 * headStart);
 }
@@ -103,6 +107,8 @@ void EchoLoop::reset() noexcept
         channel.converter.reset();
         channel.line.reset();
         channel.clearFilters();
+        channel.loopMotion.reset();
+        channel.postMotion.reset();
     }
     feedback_.reset (feedback_.target());
     drive_.reset (drive_.target());
@@ -110,6 +116,7 @@ void EchoLoop::reset() noexcept
         cutoff->reset();
     path_.reset();
     worn_.reset();
+    motion_.reset();
     tick_ = 0;
     updateCoefficients();
 }
@@ -128,6 +135,7 @@ void EchoLoop::set (const Settings& s) noexcept
         }
     }
     worn_.set (s.mode, s.wear, s.wobble, s.timeMs);
+    motion_.set (s.motion);
     path_.setMode (s.mode);
     path_.setTimeMs (s.timeMs);
     path_.setWobble (s.wobble);
@@ -160,20 +168,22 @@ void EchoLoop::advanceControls() noexcept
         moved = cutoff->advance() || moved;
     stale_ = stale_ || moved;
     // Counted from reset(), not from the block, so that the block size changes nothing.
-    const bool refresh = tick_ % kCoefficientPeriod == 0;
+    const bool refresh = tick_ % static_cast<std::uint32_t> (kCoefficientPeriod) == 0;
     if (stale_ && refresh)
         updateCoefficients();
     worn_.advance (push_, refresh);
+    motion_.advance (refresh, kCoefficientPeriod);
     ++tick_;
 }
 
-EchoLoop::Heads EchoLoop::aim (const HeadPath::Position& p, double advance, double most) noexcept
+EchoLoop::Heads EchoLoop::aim (const HeadPath::Position& p, double lag, double most, double taken) noexcept
 {
+    const auto place = [&] (double delay) { return ReadPoint::at (std::max<double> (DelayLine::kMargin, delay - std::min (lag, most * delay) - taken)); };
     Heads heads;
     heads.fade = p.fade;
-    heads.to = ReadPoint::at (p.to - std::min (advance, most * p.to));
+    heads.to = place (p.to);
     if (p.fade < 1.0)
-        heads.from = ReadPoint::at (p.from - std::min (advance, most * p.from));
+        heads.from = place (p.from);
     return heads;
 }
 
@@ -214,6 +224,8 @@ float EchoLoop::pass (Channel& c, double x) noexcept
         c.wearHigh.reset();
     }
 
+    x = c.loopMotion.process (x, motion_, MotionPlace::Loop);
+
     const float y = softClip (static_cast<float> (c.dc.process (static_cast<float> (x))), kLineKnee, kLineCeiling);
     if (std::isfinite (y))
         return y;
@@ -231,13 +243,13 @@ void EchoLoop::process (const float* in, float* out, int channels) noexcept
     {
         advanceControls();
         path_.advance();
-        const Heads output = aim (path_.now(), headStart_, 1.0);
-        const Heads loop = aim (path_.late(), worn_.lag(), kLagOfTime);
+        const Heads output = aim (path_.now(), headStart_, 1.0, motion_.delay (MotionPlace::Loop) + motion_.delay (MotionPlace::Post));
+        const Heads loop = aim (path_.late(), worn_.lag(), kLagOfTime, motion_.delay (MotionPlace::Loop));
         for (int ch = 0; ch < channels; ++ch)
         {
             auto& channel = channels_[static_cast<std::size_t> (ch)];
             float& sample = inner[static_cast<std::size_t> (ch)][static_cast<std::size_t> (i)];
-            const double heard = output.read (channel.line);
+            const double heard = channel.postMotion.process (output.read (channel.line), motion_, MotionPlace::Post);
             const double back = feedback_.value() * loop.read (channel.line);
             channel.line.write (pass (channel, static_cast<double> (sample) + back));
             sample = static_cast<float> (heard);

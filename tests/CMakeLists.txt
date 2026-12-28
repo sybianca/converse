@@ -38,3 +38,4 @@ add_test(NAME spdx_headers
 add_test(NAME third_party_listed
   COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/check_third_party.cmake)
 converse_add_tests(converse_mode_tests SOURCES engine/ModesTests.cpp LIBS converse_render_core converse_sources converse_loudness)
+converse_add_tests(converse_motion_tests SOURCES engine/MotionTests.cpp LIBS converse_render_core converse_sources converse_loudness)

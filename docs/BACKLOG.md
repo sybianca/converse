@@ -26,7 +26,7 @@ Moteur sans JUCE et rendu hors ligne. Aucun travail d’interface avant la fin d
   - **Bucket** « cranté » sur le geste lent (2/5) : départ adouci, puis retiré. À la réécoute, « difficile à dire » : l’original est préféré sur le geste lent (5/5 contre 3/5), l’essai sur l’ondulation (5/5 contre 4/5, « rien de certain »).
   - **Digital** « sifflement aliasé » (2/5 sur le saut, 5/5 sur l’aller et retour) : le sifflement, vers 10,6 kHz, est présent avant tout mouvement de Time. C’est le repliement du mode. **Décidé : gardé tel quel.**
   - **Ondulation continue** : Clean 5/5, Digital et Tape 2/5. Geste extrême, laissé tel quel.
-- [ ] **CNVS-14 Motion, Loop contre Post.** Quatre effets, deux positions. *Fin : R07 avec résonance et Feedback au maximum, R14. **Écoute : huit paires Loop et Post à niveau égal.** Dire si un chorus manque vraiment.*
+- [x] **CNVS-14 Motion, Loop contre Post.** Quatre effets, deux positions. *Fin : R07 avec résonance et Feedback au maximum, R14. **Écoute : huit paires Loop et Post à niveau égal.** Dire si un chorus manque vraiment.* Détails dans l’[ADR 0005](adr/0005-motion.md). R14 est jugé en Clean, un cycle par répétition : **accord attendu**. **Écoute attendue avant CNVS-15.** Charge au pire : 4,4 % d’un cœur, à surveiller pour R24.
 - [ ] **CNVS-15 Emballement.** Caisse claire, Feedback de 90 à 110 % puis 0. *Fin : R04 dans tous les modes. Reprendre la remarque de CNVS-11 : à 104 %, Clean monte puis se fige. **Écoute : l’approche des 100 % est-elle jouable ?** Sinon revoir les segments de la loi. Vérifier Shift et Pitch au-delà de 100 %.*
 
 **Point d’arrêt.** J2 commence quand les écoutes de J1 sont acceptées.
