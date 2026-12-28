@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# R01 on files: at Mix 0 % converse-render gives back the input file, byte for byte, in the three formats.
+file(MAKE_DIRECTORY "${DIR}")
+foreach(format pcm16 pcm24 float32)
+  foreach(rate 44100 96000)
+    set(in "${DIR}/in-${format}-${rate}.wav")
+    set(out "${DIR}/out-${format}-${rate}.wav")
+    execute_process(COMMAND "${SOURCES}" drums "${in}" --rate ${rate} --seconds 2 --format ${format} COMMAND_ERROR_IS_FATAL ANY)
+    foreach(block 1 128 2048)
+      execute_process(COMMAND "${RENDER}" "${in}" "${out}" mix=0 --block ${block} --format source COMMAND_ERROR_IS_FATAL ANY)
+      execute_process(COMMAND ${CMAKE_COMMAND} -E compare_files "${in}" "${out}" RESULT_VARIABLE different)
+      if(different)
+        message(FATAL_ERROR "Mix 0 % changed ${in} (block ${block})")
+      endif()
+    endforeach()
+  endforeach()
+endforeach()
+message(STATUS "18 renders at Mix 0 % identical to their input, byte for byte")

@@ -11,7 +11,7 @@ Les identifiants R renvoient aux [exigences](SPEC.md#exigences-mesurables). Une 
 
 Moteur sans JUCE et rendu hors ligne. Aucun travail d’interface avant la fin de J1.
 
-- [ ] **CNVS-10 Socle.** CMake, C++20, Catch2 figé, `converse-render` WAV vers WAV, table de paramètres. Sources synthétiques : phrase avec silences, caisse claire, batterie, nappe. Outil de compensation de niveau et page d’écoute à l’aveugle. *Fin : un rendu identique au bit près à l’entrée à Mix 0 (R01), CI macOS, Windows, Linux.*
+- [x] **CNVS-10 Socle.** CMake, C++20, Catch2 figé, `converse-render` WAV vers WAV, table de paramètres. Sources synthétiques : phrase avec silences, caisse claire, batterie, nappe. Outil de compensation de niveau et page d’écoute à l’aveugle. *Fin : un rendu identique au bit près à l’entrée à Mix 0 (R01), CI macOS, Windows, Linux.* R01 vérifié en local. **La CI est écrite mais n’a pas encore tourné** : elle attend le premier push.
 - [ ] **CNVS-11 Ligne et boucle Clean.** Conversions hors boucle, deux têtes, loi de Feedback, filtres, coupe-continu, écrêtage. *Fin : R02, R04 à R07 en Clean. Comparer interpolation cubique et ordre supérieur sur la perte d’aigus en 50 passages.*
 - [ ] **CNVS-12 Boucle usée des cinq modes.** Drive, Wear et Wobble propres à chacun. *Fin : R03, R05, R06, R11 à R13, R23, R28. WAV des répétitions 1 et 5 à niveau égal, 15 rendus (cinq modes, trois sources). **Écoute : chaque mode se reconnaît-il, et la cinquième est-elle un son nouveau ?** Une traduction inaudible est remplacée, avec un ADR.*
 - [ ] **CNVS-13 Mouvement de Time.** Fondu, glissement, inertie, paliers. *Fin : R09, et R08 pour Time. **Écoute sur nappe : lent, rapide, aller et retour, automation continue.***

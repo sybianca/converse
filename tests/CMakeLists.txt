@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+add_subdirectory(${CMAKE_SOURCE_DIR}/libs/Catch2 ${CMAKE_BINARY_DIR}/catch2 EXCLUDE_FROM_ALL)
+list(APPEND CMAKE_MODULE_PATH ${CMAKE_SOURCE_DIR}/libs/Catch2/extras)
+include(Catch)
+
+# One executable per module: converse_add_tests(<name> SOURCES <files> LIBS <libraries>).
+function(converse_add_tests name)
+  cmake_parse_arguments(ARG "" "" "SOURCES;LIBS" ${ARGN})
+  add_executable(${name} ${ARG_SOURCES})
+  target_include_directories(${name} PRIVATE ${CMAKE_SOURCE_DIR}/engine ${CMAKE_SOURCE_DIR}/tools)
+  target_link_libraries(${name} PRIVATE ${ARG_LIBS} Catch2::Catch2WithMain)
+  set(tmp ${CMAKE_CURRENT_BINARY_DIR}/tmp/${name})
+  file(MAKE_DIRECTORY ${tmp})
+  target_compile_definitions(${name} PRIVATE CONVERSE_TEST_TMP_DIR="${tmp}")
+  converse_enable_warnings(${name})
+  catch_discover_tests(${name})
+endfunction()
+
+converse_add_tests(converse_param_tests SOURCES engine/ParamTableTests.cpp LIBS converse_engine)
+converse_add_tests(converse_dsp_tests SOURCES engine/RampTests.cpp engine/CeilingTests.cpp engine/TempoTests.cpp engine/ConverterTests.cpp)
+converse_add_tests(converse_interpolation_tests SOURCES engine/InterpolationTests.cpp)
+converse_add_tests(converse_wav_tests SOURCES tools/WavTests.cpp LIBS converse_wav)
+converse_add_tests(converse_sources_tests SOURCES tools/SourcesTests.cpp LIBS converse_sources)
+converse_add_tests(converse_loudness_tests SOURCES tools/LoudnessTests.cpp LIBS converse_loudness)
+converse_add_tests(converse_engine_tests SOURCES engine/DryPathTests.cpp LIBS converse_render_core)
+
+# R01 through the real program: the WAV that comes out at Mix 0 % is the one that went in, byte for byte.
+add_test(NAME render_mix_zero_is_the_input
+  COMMAND ${CMAKE_COMMAND} -DSOURCES=$<TARGET_FILE:converse-sources> -DRENDER=$<TARGET_FILE:converse-render>
+    -DDIR=${CMAKE_CURRENT_BINARY_DIR}/tmp/render -P ${CMAKE_CURRENT_SOURCE_DIR}/check_render.cmake)
+
+add_test(NAME spdx_headers
+  COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/check_spdx.cmake)
+add_test(NAME third_party_listed
+  COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/check_third_party.cmake)
