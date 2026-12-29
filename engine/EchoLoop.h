@@ -44,6 +44,7 @@ public:
 
     void prepare (double hostRate, double longestTimeMs);
     void reset() noexcept;
+    void settle() noexcept; // the settings at once, without a move: only while no sound has come in since reset()
     void set (const Settings&) noexcept;
 
     // The output heads, as delays between the input and what is heard, in host samples.

@@ -119,12 +119,7 @@ void EchoLoop::setWideDelayMs (double ms) noexcept
 
 void EchoLoop::reset() noexcept
 {
-    if (settings_.mode != mode_)
-        changeMode();
-    turnLeft_ = 0;
     rightLine_.reset();
-    cross_.reset (cross_.target());
-    late_.reset (late_.target());
     for (auto& channel : channels_)
     {
         channel.converter.reset();
@@ -133,6 +128,16 @@ void EchoLoop::reset() noexcept
         channel.loopMotion.reset();
         channel.postMotion.reset();
     }
+    settle();
+}
+
+void EchoLoop::settle() noexcept
+{
+    if (settings_.mode != mode_)
+        changeMode();
+    turnLeft_ = 0;
+    cross_.reset (cross_.target());
+    late_.reset (late_.target());
     feedback_.reset (feedback_.target());
     drive_.reset (drive_.target());
     for (auto* cutoff : { &lowCut_, &highCut_, &wearLow_, &wearHigh_ })

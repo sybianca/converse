@@ -10,7 +10,7 @@
 Si deux sources se contredisent, ou si une exigence est infaisable, arrête-toi et dis-le. Ne tranche pas en silence.
 
 ## État
-Conception terminée. Jalon J1 clos : moteur à cinq modes, mouvement de Time, Motion, emballement jusqu’à 125 % et outils hors ligne, écoutes acceptées. Ni plugin ni interface. CNVS-20, stéréo, close. CNVS-21, ducking, clos. CNVS-22, transitions, close ; charge 4,65 % au pire avec quatre changements de mode par seconde, pour 5 %. Prochaine étape : CNVS-23, tempo. Les prototypes sonores passent avant l’interface.
+Conception terminée. Jalon J1 clos : moteur à cinq modes, mouvement de Time, Motion, emballement jusqu’à 125 % et outils hors ligne, écoutes acceptées. Ni plugin ni interface. CNVS-20, stéréo, close. CNVS-21, ducking, clos. CNVS-22, transitions, close ; charge 4,65 % au pire avec quatre changements de mode par seconde, pour 5 %. CNVS-23, tempo, close. Prochaine étape : CNVS-24, robustesse. Les prototypes sonores passent avant l’interface.
 
 ## Famille
 Confine, Contort et Convect sont en lecture seule. Aucun chemin vers eux dans la compilation. Le code repris est copié avec sa notice et sa révision. Pour le ducking, le code de Confine fait foi, pas sa maquette. Seul écart accepté : Release va jusqu’à 3 000 ms.

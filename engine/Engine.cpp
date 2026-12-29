@@ -68,6 +68,13 @@ void Engine::reset() noexcept
     loop_.reset();
     for (auto& dc : effectDc_)
         dc.reset();
+    settle();
+    fresh_ = true;
+}
+
+// Every setting at its value, without a move.
+void Engine::settle() noexcept
+{
     const auto duck = duckTargets();
     ducker_.prepare (sampleRate_, duck.effect, duck.dry, duck.thresholdDb, duck.releaseMs);
     inputGate_.reset (inputGate_.target());
@@ -91,7 +98,8 @@ void Engine::setParameter (params::Id id, double value) noexcept
 void Engine::setTempo (double bpm) noexcept
 {
     const double usable = tempo::sanitiseBpm (bpm);
-    if (tempo::tempoChanged (bpm_, usable))
+    const bool lost = ! (std::isfinite (bpm) && bpm > 0.0); // back to 120 exactly, even from a hair away
+    if (lost ? bpm_ != usable : tempo::tempoChanged (bpm_, usable))
     {
         bpm_ = usable;
         changed_ = true;
@@ -184,6 +192,15 @@ void Engine::process (const float* const* in, int numIn, float* const* out, int 
                       const float* const* side, int numSide) noexcept
 {
     const FlushDenormals flush;
+    // The host gives its tempo with the first block, not before. Nothing has sounded yet: a slide from 120 BPM would only
+    // put the first repeats out of tune.
+    if (fresh_ && changed_)
+    {
+        updateTargets();
+        loop_.settle();
+        settle();
+    }
+    fresh_ = fresh_ && numSamples <= 0;
     updateTargets();
     const auto stereoNow = stereo (numOut);
     aimEffectDc (stereoNow);

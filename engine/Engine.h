@@ -30,7 +30,8 @@ public:
     void setParameter (params::Id, double value) noexcept;
     double parameter (params::Id id) const noexcept { return values_[params::index (id)]; }
 
-    // Host tempo for the synced Time. An unusable value means 120 BPM.
+    // Host tempo for the synced Time. An unusable value means 120 BPM,
+    // also when the tempo is lost while playing.
     void setTempo (double bpm) noexcept;
 
     // How late the right channel is in Wide, for the listening tests of CNVS-20. Call it after prepare().
@@ -58,6 +59,7 @@ private:
     };
     DuckTargets duckTargets() const noexcept;
     void updateTargets() noexcept;
+    void settle() noexcept;
     Stereo stereo (int numOut) const noexcept;
     void aimEffectDc (Stereo) noexcept;
 
@@ -66,6 +68,7 @@ private:
     double bpm_ = tempo::kDefaultBpm;
     int rampLength_ = 1;
     bool changed_ = true; // some setting, since the targets were last computed
+    bool fresh_ = true;   // no sound since reset()
     EchoLoop loop_;
     LateGain lateMakeup_;
     std::array<double, 2> effectDcHz_ {};
