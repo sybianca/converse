@@ -8,7 +8,7 @@ juce_add_plugin(Converse
   BUNDLE_ID org.confine.converse PLUGIN_MANUFACTURER_CODE Cnfp PLUGIN_CODE Cnvs
   FORMATS ${formats} VST3_CATEGORIES Fx Delay
   COPY_PLUGIN_AFTER_BUILD FALSE)
-target_sources(Converse PRIVATE Processor.cpp Parameters.cpp)
+target_sources(Converse PRIVATE Processor.cpp Parameters.cpp Session.cpp SessionEditor.cpp)
 target_compile_definitions(Converse PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
 target_link_libraries(Converse PRIVATE converse_engine clap_juce_extensions juce::juce_audio_processors
   PUBLIC juce::juce_recommended_config_flags)
@@ -21,7 +21,7 @@ if(MSVC)
 else()
   set(plugin_warnings -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Werror)
 endif()
-set_source_files_properties(Processor.cpp Parameters.cpp PROPERTIES COMPILE_OPTIONS "${plugin_warnings}")
+set_source_files_properties(Processor.cpp Parameters.cpp Session.cpp SessionEditor.cpp PROPERTIES COMPILE_OPTIONS "${plugin_warnings}")
 
 if(APPLE)
   # Local development bundles need a resource seal as well as a signed executable.

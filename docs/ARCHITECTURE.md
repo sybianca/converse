@@ -172,16 +172,23 @@ Le détecteur est `engine/Ducker.h` de Confine, repris tel quel avec sa notice, 
 
 La maquette contient un portage JavaScript de ce détecteur. Comparé à la classe C++ sur 3 s de signal, avec deux changements de réglages, il s’en écarte de 0,01 dB au plus entre 44,1 et 192 kHz. L’écart vient des calculs en simple précision de l’original.
 
+## Session et presets
+
+L’état version 1 garde les paramètres actifs dans les enfants `PARAM` de `Converse`, en unités physiques. Les attributs `active` (0 pour A, 1 pour B), `preset` et `mixLocked` décrivent le bandeau. `OTHER` contient le nom et les paramètres de la case inactive. En son absence, B copie A à la première sélection. Les sessions CNVS-30 sans bandeau se rouvrent sur A, verrou désactivé.
+
+Le lecteur vérifie les deux cases avant d’écrire. Il refuse les versions inconnues, les identifiants connus en double et les valeurs non numériques ou non finies. Il borne les valeurs, rétablit les défauts absents, ignore les identifiants inconnus et préserve les éléments d’extension à la racine. Chaque case dispose de 100 gestes annulables. Le rappel d’une session vide les deux historiques. Le moteur lit toujours les valeurs atomiques en début de bloc.
+
+Un fichier `.converse` contient les valeurs d’une seule case. Le nom affiché vient du fichier. Le rappel préserve Bypass et, si le verrou est actif, Mix. Chaque chargement constitue une action annulable. Le verrou est commun aux deux cases et reste hors des paramètres automatisables.
+
 ## Bypass, remise à zéro et veille
 
 - **Bypass.** Le direct revient bit pour bit après 20 ms. L’entrée de la boucle se ferme. Au retour, l’écho rentre en fondu.
 - **Bus CLAP.** À la révision figée, l’adaptateur JUCE publie uniquement les dispositions par défaut et déclare toute lecture d’état réussie. `cmake/ConverseClap.cmake` adapte une copie dans le répertoire de compilation. L’hôte peut choisir les quatre combinaisons de bus mono et stéréo avant activation. La lecture d’état vérifie le XML et sa version avant de signaler le succès. Lors d’une mise à jour de la dépendance, vérifier les points d’insertion et relancer `clap_ports` et clap-validator.
-- **Durée de la queue.** Le plugin annonce 30 s aux hôtes qui demandent une durée finie. Le moteur ne coupe pas les répétitions à cette limite. L’hôte peut écourter un export avec une forte réinjection.
 - **CLAP dans Reaper.** Le bypass du plugin et celui de l’hôte se confondent si le premier est déclaré comme bypass. `getBypassParameter()` renvoie donc `nullptr` en CLAP seulement, comme dans l’ADR 0005 de Convect.
 - **Premier bloc.** Tant qu’aucun son n’est entré, un réglage ou un tempo s’applique d’un coup ([ADR 0009](adr/0009-tempo.md)).
 - **Remise à zéro par l’hôte.** Contort sautait de 12 dB parce qu’une correction de niveau repartait de zéro. Converse n’a aucune correction de niveau qui s’apprend : les compensations sont des fonctions fixes des réglages. Les suiveurs d’enveloppe du souffle et des compandeurs se remettent à zéro en même temps que la ligne qu’ils suivent.
 - **Veille.** Adaptée de l’ADR 0018 de Confine : l’effet est sauté quand l’entrée, la ligne et la sortie sont restées sous −140 dBFS plus longtemps que la mémoire. Décidée à l’échantillon près ; au réveil, tout ce qui bouge est où il aurait été ([ADR 0011](adr/0011-charge-et-veille.md)). Le détecteur continue.
-- **Traîne annoncée.** Infinie si l’estimation du gain de boucle atteint 1, sinon passages × Time.
+- **Traîne annoncée.** Infinie si l’estimation du gain de boucle atteint 1, sinon passages × Time. Écart à corriger depuis CNVS-30 : la valeur publiée est encore fixe à 30 s. Le moteur ne coupe pas les répétitions à cette limite, mais l’hôte peut écourter un export.
 
 ## Temps réel
 

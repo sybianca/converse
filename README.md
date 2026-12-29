@@ -2,7 +2,7 @@
 
 A creative echo whose repeats wear out a little more at every pass. Fourth plug-in of the Confine, Contort and Convect family.
 
-**Status: early prototype.** The plug-in uses a generic editor. Host testing is still pending.
+**Status: early prototype.** The plug-in uses a generic editor. Live and Reaper checks are still pending.
 
 ![Converse window, design mockup](docs/ui/tape.png)
 
@@ -23,6 +23,21 @@ ctest --preset release
 The native Release build writes VST3, CLAP and (on macOS) AU bundles to `build/release/plugin/Converse_artefacts/Release/`. It does not install them. For an existing checkout, run `git submodule update --init --recursive` first. Linux build dependencies are listed in [CI](.github/workflows/ci.yml).
 
 For engine-only work configure with `cmake --preset release -DCONVERSE_BUILD_PLUGIN=OFF`. Set it back to `ON` to build the plug-in again.
+
+## Comparing settings
+
+Choose **Factory** for the ten listening presets. **Save** and **Load** use `.converse` files. Loading a preset keeps Bypass unchanged. Enable **Lock Mix** to keep your dry/wet balance too. User presets store ducking settings. Factory presets clear both ducking amounts.
+
+**B** starts as a copy of **A** when first selected. Each side remembers its last 100 edits independently. Reopening a project restores both sides, the active side, preset names and the Mix lock. The undo histories and delay buffer are not saved.
+
+## Session checks
+
+The plug-in tests cover parameter recall, gestures, comparisons and user files. On Unix, `clap_ports` loads the CLAP binary and checks its state and audio output. For the macOS AU and VST3 checks, register the matching AU build first, then run these commands from the repository root.
+
+```bash
+cmake --build --preset release --target converse_session_host
+build/release/tests/converse_session_host "$PWD/build/release/plugin/Converse_artefacts/Release/VST3/Converse.vst3"
+```
 
 ## Offline tools
 

@@ -52,7 +52,7 @@ if(CMAKE_NM AND NOT MSVC)
 endif()
 
 if(TARGET Converse)
-  converse_add_tests(converse_plugin_tests SOURCES plugin/ProcessorTests.cpp
+  converse_add_tests(converse_plugin_tests SOURCES plugin/ProcessorTests.cpp plugin/SessionTests.cpp plugin/FactoryTests.cpp plugin/UserPresetTests.cpp
     LIBS Converse converse_engine clap_juce_extensions)
   target_include_directories(converse_plugin_tests PRIVATE ${CMAKE_SOURCE_DIR}/plugin)
   target_include_directories(converse_plugin_tests SYSTEM PRIVATE ${JUCE_MODULES_DIR})
@@ -70,4 +70,12 @@ if(TARGET Converse_CLAP AND UNIX)
     set(clap_path "$<TARGET_FILE:Converse_CLAP>")
   endif()
   add_test(NAME clap_ports COMMAND converse_clap_ports "$<TARGET_FILE:Converse_CLAP>" "${clap_path}")
+endif()
+
+# Explicit integration check. AU discovery requires the component to be registered.
+if(TARGET Converse AND APPLE)
+  add_executable(converse_session_host EXCLUDE_FROM_ALL plugin/SessionHost.cpp)
+  target_link_libraries(converse_session_host PRIVATE converse_engine juce::juce_audio_processors_headless)
+  target_compile_definitions(converse_session_host PRIVATE JUCE_PLUGINHOST_AU=1 JUCE_PLUGINHOST_VST3=1
+    JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0)
 endif()

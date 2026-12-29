@@ -6,15 +6,19 @@
 
 #include "Engine.h"
 #include "Parameters.h"
+#include "ReadState.h"
+#include <deque>
+#include <optional>
 
 namespace converse
 {
 
-class Processor final : public juce::AudioProcessor, public clap_juce_extensions::clap_properties
+class Processor final : public juce::AudioProcessor, public clap_juce_extensions::clap_properties,
+                        private juce::AudioProcessorParameter::Listener
 {
 public:
     Processor();
-    ~Processor() override = default;
+    ~Processor() override;
 
     void prepareToPlay (double sampleRate, int maximumExpectedSamplesPerBlock) override;
     void releaseResources() override {}
@@ -40,7 +44,48 @@ public:
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
 
+    void selectSlot (int);
+    int activeSlot() const;
+    bool undo();
+    bool redo();
+    bool canUndo() const;
+    bool canRedo() const;
+    bool loadFactory (int);
+    void setMixLocked (bool);
+    bool mixLocked() const;
+    juce::String presetName() const;
+    static juce::File presetDirectory();
+    bool savePreset (const juce::File&);
+    bool loadPreset (const juce::File&);
+
 private:
+    struct Patch
+    {
+        Values values = defaults();
+        juce::String name = "Second-hand reel";
+        bool operator== (const Patch&) const = default;
+    };
+    struct Slot
+    {
+        Patch patch;
+        std::deque<Patch> undo, redo;
+    };
+    Patch capture() const;
+    void applyPatch (const Patch&, bool notify);
+    void record (const Patch&);
+    bool recall (Patch);
+    bool step (bool forward);
+    void parameterGestureChanged (int, bool) override;
+    void parameterValueChanged (int, float) override {}
+
+    // Only host state calls and editor actions take this lock. Audio reads atomics.
+    mutable juce::CriticalSection sessionLock;
+    std::array<Slot, 2> slots;
+    std::size_t active = 0;
+    bool hasB = false, locked = false, applying = false;
+    std::optional<Patch> gesture;
+    std::unique_ptr<juce::XmlElement> extensions;
+
     static constexpr double kTailHintSeconds = 30.0;
     Parameters parameters;
     Engine engine;

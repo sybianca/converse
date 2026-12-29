@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "Processor.h"
-#include "ReadState.h"
+#include "SessionEditor.h"
 
 namespace converse
 {
@@ -12,6 +12,14 @@ Processor::Processor()
                                 .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       parameters (*this)
 {
+    for (auto* parameter : getParameters())
+        parameter->addListener (this);
+}
+
+Processor::~Processor()
+{
+    for (auto* parameter : getParameters())
+        parameter->removeListener (this);
 }
 
 bool Processor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -57,28 +65,12 @@ void Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer
 
 juce::AudioProcessorEditor* Processor::createEditor()
 {
-    return new juce::GenericAudioProcessorEditor (*this);
+    return makeSessionEditor (*this);
 }
 
 juce::AudioProcessorParameter* Processor::getBypassParameter() const
 {
     return is_clap ? nullptr : parameters.bypass();
-}
-
-void Processor::getStateInformation (juce::MemoryBlock& destination)
-{
-    auto state = parameters.state.copyState().createXml();
-    if (state != nullptr)
-    {
-        state->setAttribute ("stateVersion", 1);
-        copyXmlToBinary (*state, destination);
-    }
-}
-
-void Processor::setStateInformation (const void* data, int sizeInBytes)
-{
-    if (auto state = readState (data, sizeInBytes))
-        parameters.state.replaceState (juce::ValueTree::fromXml (*state));
 }
 
 } // namespace converse
