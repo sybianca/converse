@@ -10,6 +10,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "AudioThread.h"
 #include "Analysis.h"
 #include "Clocked.h"
 #include "Engine.h"
@@ -64,7 +65,7 @@ void play (Engine& engine, double seconds, Input&& input, Output&& output)
     {
         for (std::size_t i = 0; i < 128; ++i)
             block[0][i] = block[1][i] = input (start + i);
-        engine.process (p.data(), 2, p.data(), 2, 128);
+        { const tools::AudioThread audio; engine.process (p.data(), 2, p.data(), 2, 128); }
         for (std::size_t i = 0; i < 128; ++i)
             output (start + i, block[0][i]);
     }

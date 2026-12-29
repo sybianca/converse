@@ -11,6 +11,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "AudioThread.h"
 #include "Engine.h"
 #include "Sources.h"
 
@@ -42,7 +43,7 @@ Values clean (Values more)
 void run (Engine& engine, std::array<std::vector<float>, 2>& block)
 {
     const std::array<float*, 2> p { block[0].data(), block[1].data() };
-    engine.process (p.data(), 2, p.data(), 2, static_cast<int> (block[0].size()));
+    { const tools::AudioThread audio; engine.process (p.data(), 2, p.data(), 2, static_cast<int> (block[0].size())); }
 }
 
 struct Setting

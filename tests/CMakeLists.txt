@@ -6,8 +6,8 @@ include(Catch)
 # One executable per module: converse_add_tests(<name> SOURCES <files> LIBS <libraries>).
 function(converse_add_tests name)
   cmake_parse_arguments(ARG "" "" "SOURCES;LIBS" ${ARGN})
-  add_executable(${name} ${ARG_SOURCES})
-  target_include_directories(${name} PRIVATE ${CMAKE_SOURCE_DIR}/engine ${CMAKE_SOURCE_DIR}/tools)
+  add_executable(${name} ${ARG_SOURCES} AllocationGuard.cpp)
+  target_include_directories(${name} PRIVATE ${CMAKE_SOURCE_DIR}/engine ${CMAKE_SOURCE_DIR}/tools ${CMAKE_CURRENT_SOURCE_DIR})
   target_link_libraries(${name} PRIVATE ${ARG_LIBS} Catch2::Catch2WithMain)
   set(tmp ${CMAKE_CURRENT_BINARY_DIR}/tmp/${name})
   file(MAKE_DIRECTORY ${tmp})
@@ -43,3 +43,9 @@ converse_add_tests(converse_stereo_tests SOURCES engine/StereoTests.cpp LIBS con
 converse_add_tests(converse_transition_tests SOURCES engine/TransitionTests.cpp LIBS converse_render_core converse_sources converse_loudness)
 converse_add_tests(converse_sync_tests SOURCES engine/SyncTests.cpp LIBS converse_engine)
 converse_add_tests(converse_duck_tests SOURCES engine/DuckTests.cpp LIBS converse_render_core converse_sources)
+converse_add_tests(converse_robust_tests SOURCES engine/RobustTests.cpp LIBS converse_render_core converse_sources converse_loudness)
+
+if(CMAKE_NM AND NOT MSVC)
+  add_test(NAME engine_calls_nothing_forbidden
+    COMMAND ${CMAKE_COMMAND} -DNM=${CMAKE_NM} -DLIBRARY=$<TARGET_FILE:converse_engine> -P ${CMAKE_CURRENT_SOURCE_DIR}/check_audio_symbols.cmake)
+endif()

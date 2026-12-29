@@ -105,11 +105,13 @@ double clipConverter (double x, double push) noexcept
     return x / std::sqrt (std::sqrt (1.0 + q2 * q2));
 }
 
+// Computed when the program loads: inside the function, the first call would wait behind a lock (R25).
+const double kLog = std::log1p (kMu);
+
 // Truncation of the companded value towards zero: the result is never larger, and a small enough sound becomes
 // an exact zero. Rounding would leave a residue that goes round for ever.
 double quantise (double x, double steps) noexcept
 {
-    static const double kLog = std::log1p (kMu);
     const double level = std::trunc (std::log1p (kMu * std::abs (x)) / kLog * steps) / steps;
     return level > 0.0 ? std::copysign (std::min (std::abs (x), std::expm1 (level * kLog) / kMu), x) : 0.0;
 }

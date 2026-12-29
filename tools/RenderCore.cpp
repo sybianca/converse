@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "AudioThread.h"
 #include "RenderCore.h"
 
 #include <algorithm>
@@ -89,7 +90,7 @@ AudioBuffer render (const AudioBuffer& input, const RenderSettings& settings)
         for (std::size_t c = 0; c < buffer.channels.size(); ++c)
             pointers[c] = buffer.channels[c].data() + start;
         const int n = static_cast<int> (std::min (frames - start, static_cast<std::size_t> (settings.blockSize)));
-        engine.process (pointers.data(), channels, pointers.data(), channels, n, sidePointers.data(), static_cast<int> (side.size()));
+        { const tools::AudioThread audio; engine.process (pointers.data(), channels, pointers.data(), channels, n, sidePointers.data(), static_cast<int> (side.size())); }
     }
     return buffer;
 }

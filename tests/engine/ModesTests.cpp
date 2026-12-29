@@ -11,6 +11,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "AudioThread.h"
 #include "Analysis.h"
 #include "Engine.h"
 #include "Loudness.h"
@@ -219,7 +220,7 @@ struct Run
             for (std::size_t i = 0; i < 128; ++i)
                 block[0][i] = block[1][i] = input (static_cast<std::size_t> (start) + i);
             const std::array<float*, 2> p { block[0].data(), block[1].data() };
-            engine.process (p.data(), 2, p.data(), 2, 128);
+            { const tools::AudioThread audio; engine.process (p.data(), 2, p.data(), 2, 128); }
             for (std::size_t i = 0; i < 128; ++i)
                 output (static_cast<std::size_t> (start) + i, block[0][i]);
         }

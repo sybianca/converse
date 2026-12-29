@@ -11,6 +11,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "AudioThread.h"
 #include "Clocked.h"
 #include "Engine.h"
 #include "HeadPath.h"
@@ -111,7 +112,7 @@ struct Run
                 for (std::size_t i = 0; i < 128; ++i)
                     block[c][i] = input (c, done + i);
             const std::array<float*, 2> p { block[0].data(), block[1].data() };
-            engine.process (p.data(), 2, p.data(), 2, 128);
+            { const tools::AudioThread audio; engine.process (p.data(), 2, p.data(), 2, 128); }
             for (std::size_t i = 0; i < 128; ++i)
                 output (start + i, block[0][i], block[1][i]);
         }
@@ -279,7 +280,7 @@ TEST_CASE ("One channel sounds as it does with two", "[stereo]")
                     {
                         const std::array<const float*, 2> in { &x.channels[0][n], &x.channels[1][n] };
                         const std::array<float*, 2> out { &left[n], &right[n] };
-                        engine.process (in.data(), 2, out.data(), channels, 128);
+                        { const tools::AudioThread audio; engine.process (in.data(), 2, out.data(), channels, 128); }
                     }
                     return left;
                 };
@@ -490,7 +491,7 @@ TEST_CASE ("With one output, Stereo and Width change nothing", "[stereo]")
         engine.prepare (kRate, 512);
         y[stereo] = phrase;
         float* const channel = y[stereo].data();
-        engine.process (&channel, 1, &channel, 1, static_cast<int> (phrase.size()));
+        { const tools::AudioThread audio; engine.process (&channel, 1, &channel, 1, static_cast<int> (phrase.size())); }
     }
     CHECK (y[0] != phrase);
     CHECK (y[1] == y[0]);

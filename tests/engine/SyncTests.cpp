@@ -12,6 +12,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "AudioThread.h"
 #include "Analysis.h"
 #include "Engine.h"
 #include "Tempo.h"
@@ -50,7 +51,7 @@ std::vector<float> play (std::vector<float> x, const Values& values, const Tempo
         if (const double bpm = tempo (static_cast<double> (n) / kRate); bpm != kKept)
             engine.setTempo (bpm);
         float* const block = x.data() + n;
-        engine.process (&block, 1, &block, 1, static_cast<int> (std::min<std::size_t> (kBlock, x.size() - n)));
+        { const tools::AudioThread audio; engine.process (&block, 1, &block, 1, static_cast<int> (std::min<std::size_t> (kBlock, x.size() - n))); }
     }
     return x;
 }
@@ -126,14 +127,14 @@ TEST_CASE ("Settings that arrive before any sound apply at once", "[sync]")
                                   { Id::Wear, 70.0 }, { Id::Wobble, 50.0 }, { Id::Time, 210.0 }, { Id::Feedback, 90.0 }, { Id::Output, -6.0 } };
             Engine late;
             late.prepare (kRate, kBlock);
-            late.process (nullptr, 0, nullptr, 0, 0); // an empty block is not a sound
+            { const tools::AudioThread audio; late.process (nullptr, 0, nullptr, 0, 0); } // an empty block is not a sound
             for (const auto& [id, value] : values)
                 late.setParameter (id, value);
             auto y = x;
             for (std::size_t n = 0; n < y.size(); n += kBlock)
             {
                 float* const block = y.data() + n;
-                late.process (&block, 1, &block, 1, static_cast<int> (std::min<std::size_t> (kBlock, y.size() - n)));
+                { const tools::AudioThread audio; late.process (&block, 1, &block, 1, static_cast<int> (std::min<std::size_t> (kBlock, y.size() - n))); }
             }
             CAPTURE (mode, effect);
             CHECK (y == play (x, values, steady (kKept)));

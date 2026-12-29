@@ -95,7 +95,7 @@ Réalisé en CNVS-14, valeurs et ajouts dans l’[ADR 0005](adr/0005-motion.md).
 | Souffle sans signal | Souffle = tirage × enveloppe du signal × Wear, exactement nul sous −80 dBFS | Mesuré (R05) |
 | Souffle qui s’ajoute au gain | Au plus −34 dB sous le signal, soit moins de 0,002 dB par passage, retirés du gain de l’étage | Mesuré : à 100 %, l’énergie ne monte dans aucun mode |
 | Continu d’un écrêtage asymétrique | Coupe-continu normalisé à 5 Hz avant l’écrêtage doux, et un second hors de la boucle, sur l’effet ([ADR 0002](adr/0002-boucle-clean.md)) | Mesuré en Clean (R06) |
-| Valeur non finie | Entrée assainie et bornée à ±64 comme Confine, état fautif remis à zéro sur sa seule voie | À tester |
+| Valeur non finie | Entrée assainie et bornée à ±64 comme Confine, état fautif remis à zéro sur sa seule voie | Testé : même son qu’un silence à la place ([ADR 0010](adr/0010-robustesse.md)) |
 
 La troncature compandée fixe un plancher : −99,5 dBFS à 12 bits, −62,6 dBFS à 6 bits. Sous ce niveau l’écho s’arrête net. C’est une dégradation voulue de Wear en Digital.
 

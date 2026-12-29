@@ -11,6 +11,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "AudioThread.h"
 #include "Engine.h"
 #include "RenderCore.h"
 #include "Sources.h"
@@ -142,7 +143,7 @@ TEST_CASE ("A new tempo or a new sample rate counts even when no setting moves",
             engine.setParameter (id, value);
         std::vector<float> x (128), y (48000);
         float* const block = x.data();
-        const auto play = [&] { engine.process (&block, 1, &block, 1, 128); };
+        const auto play = [&] { const tools::AudioThread audio; engine.process (&block, 1, &block, 1, 128); };
         engine.prepare (rate ? 96000.0 : 48000.0, 128);
         play();
         if (rate)
@@ -210,7 +211,7 @@ TEST_CASE ("reset gives the same render again, bit for bit", "[R21]")
         engine.reset();
         y = phrase.channels[0];
         float* const channel = y.data();
-        engine.process (&channel, 1, &channel, 1, static_cast<int> (y.size()));
+        { const tools::AudioThread audio; engine.process (&channel, 1, &channel, 1, static_cast<int> (y.size())); }
     }
     CHECK (renders[0] == renders[1]);
 }
@@ -234,7 +235,7 @@ TEST_CASE ("Drive 0, Wear 0 and Wobble 0 remove their stage", "[clean]")
             for (const auto id : { Id::Drive, Id::Wear, Id::Wobble })
                 engine.setParameter (id, amount);
             float* const channel = y.data() + block * 48000;
-            engine.process (&channel, 1, &channel, 1, 48000);
+            { const tools::AudioThread audio; engine.process (&channel, 1, &channel, 1, 48000); }
         }
     }
     // Wobble comes back over a second, then the DC blocker forgets over a few of its time constants.

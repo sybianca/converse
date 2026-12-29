@@ -11,6 +11,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "AudioThread.h"
 #include "Engine.h"
 #include "RenderCore.h"
 
@@ -71,10 +72,10 @@ TEST_CASE ("R01 Bypass gives back the input bit for bit, once its 20 ms ramp is 
         engine.setParameter (Id::Output, -6.0);
         engine.prepare (rate, 128);
         float* const channel = output.data();
-        engine.process (&channel, 1, &channel, 1, 24000);
+        { const tools::AudioThread audio; engine.process (&channel, 1, &channel, 1, 24000); }
         engine.setParameter (Id::Bypass, 1.0);
         float* const rest = output.data() + 24000;
-        engine.process (&rest, 1, &rest, 1, 24000);
+        { const tools::AudioThread audio; engine.process (&rest, 1, &rest, 1, 24000); }
 
         const auto settled = static_cast<std::ptrdiff_t> (24000 + 0.020 * rate + 1);
         CAPTURE (rate);
@@ -105,7 +106,7 @@ TEST_CASE ("A mono input feeds both outputs", "[engine]")
     engine.prepare (48000.0, 512);
     const float* const in = input.data();
     const std::array<float*, 2> out { left.data(), right.data() };
-    engine.process (&in, 1, out.data(), 2, 512);
+    { const tools::AudioThread audio; engine.process (&in, 1, out.data(), 2, 512); }
     CHECK (differences (input, left) == 0);
     CHECK (differences (input, right) == 0);
 }

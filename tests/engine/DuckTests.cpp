@@ -13,6 +13,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "AudioThread.h"
 #include "Ducker.h"
 #include "Engine.h"
 #include "RenderCore.h"
@@ -274,7 +275,7 @@ TEST_CASE ("Ducked renders do not depend on the block size, and come back the sa
         engine.reset();
         take = { phrase.channels[0], phrase.channels[1] };
         const std::array<float*, 2> p { take[0].data(), take[1].data() };
-        engine.process (p.data(), 2, p.data(), 2, static_cast<int> (phrase.frames()));
+        { const tools::AudioThread audio; engine.process (p.data(), 2, p.data(), 2, static_cast<int> (phrase.frames())); }
     }
     CHECK ((takes[0] == takes[1]));
     CHECK (engine.takeDuckReductionDb() > 20.0f);
