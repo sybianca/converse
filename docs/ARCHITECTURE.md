@@ -175,6 +175,8 @@ La maquette contient un portage JavaScript de ce détecteur. Comparé à la clas
 ## Bypass, remise à zéro et veille
 
 - **Bypass.** Le direct revient bit pour bit après 20 ms. L’entrée de la boucle se ferme. Au retour, l’écho rentre en fondu.
+- **Bus CLAP.** À la révision figée, l’adaptateur JUCE publie uniquement les dispositions par défaut et déclare toute lecture d’état réussie. `cmake/ConverseClap.cmake` adapte une copie dans le répertoire de compilation. L’hôte peut choisir les quatre combinaisons de bus mono et stéréo avant activation. La lecture d’état vérifie le XML et sa version avant de signaler le succès. Lors d’une mise à jour de la dépendance, vérifier les points d’insertion et relancer `clap_ports` et clap-validator.
+- **Durée de la queue.** Le plugin annonce 30 s aux hôtes qui demandent une durée finie. Le moteur ne coupe pas les répétitions à cette limite. L’hôte peut écourter un export avec une forte réinjection.
 - **CLAP dans Reaper.** Le bypass du plugin et celui de l’hôte se confondent si le premier est déclaré comme bypass. `getBypassParameter()` renvoie donc `nullptr` en CLAP seulement, comme dans l’ADR 0005 de Convect.
 - **Premier bloc.** Tant qu’aucun son n’est entré, un réglage ou un tempo s’applique d’un coup ([ADR 0009](adr/0009-tempo.md)).
 - **Remise à zéro par l’hôte.** Contort sautait de 12 dB parce qu’une correction de niveau repartait de zéro. Converse n’a aucune correction de niveau qui s’apprend : les compensations sont des fonctions fixes des réglages. Les suiveurs d’enveloppe du souffle et des compandeurs se remettent à zéro en même temps que la ligne qu’ils suivent.

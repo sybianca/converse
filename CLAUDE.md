@@ -10,7 +10,7 @@
 Si deux sources se contredisent, ou si une exigence est infaisable, arrête-toi et dis-le. Ne tranche pas en silence.
 
 ## État
-Conception terminée. Jalon J1 clos : moteur à cinq modes, mouvement de Time, Motion, emballement jusqu’à 125 % et outils hors ligne, écoutes acceptées. Ni plugin ni interface. CNVS-20, stéréo, close. CNVS-21, ducking, clos. CNVS-22, transitions, close ; charge 4,65 % au pire avec quatre changements de mode par seconde, pour 5 %. CNVS-23, tempo, close. CNVS-24, robustesse, close. CNVS-25, charge et veille, close : 4,56 % au pire, 0,14 % au repos. Prochaine étape : CNVS-30, trois formats (jalon J3). Les prototypes sonores passent avant l’interface.
+Conception terminée. Jalon J1 clos : moteur à cinq modes, mouvement de Time, Motion, emballement jusqu’à 125 % et outils hors ligne, écoutes acceptées. CNVS-20, stéréo, close. CNVS-21, ducking, clos. CNVS-22, transitions, close ; charge 4,65 % au pire avec quatre changements de mode par seconde, pour 5 %. CNVS-23, tempo, close. CNVS-24, robustesse, close. CNVS-25, charge et veille, close : 4,56 % au pire, 0,14 % au repos. CNVS-30 close sur macOS arm64, AU, VST3 et CLAP avec éditeur générique. Prochaine étape : CNVS-31, état, presets, A/B, Undo et verrou de Mix (jalon J3). Les prototypes sonores passent avant l’interface.
 
 ## Famille
 Confine, Contort et Convect sont en lecture seule. Aucun chemin vers eux dans la compilation. Le code repris est copié avec sa notice et sa révision. Pour le ducking, le code de Confine fait foi, pas sa maquette. Seul écart accepté : Release va jusqu’à 3 000 ms.
@@ -72,6 +72,15 @@ Trois parties indépendantes, à lancer en parallèle :
 Les chiffres de conception : node tools/design-checks.mjs
 
 ## Compiler et tester
+Pendant une itération, reconstruire uniquement les cibles concernées et exécuter les cas touchés. Exemple pour le retour au tempo par défaut après configuration du preset release :
+
+    cmake --build --preset release --target converse_sync_tests
+    build/release/tests/converse_sync_tests "A lost tempo goes back to exactly 120 BPM"
+
+Sans filtre, le binaire joue tout le module. Vérifier que le filtre a sélectionné des tests. Pour un changement partagé, couvrir les modules consommateurs. Les tags Catch2 se passent au binaire, tandis que `ctest -R` filtre les noms de tests.
+
+Avant de clore une étape, lancer la suite complète sur le code intégré et les validations applicables de « Terminé veut dire ». Ne pas relancer une suite déjà réussie sur les mêmes sources et la même configuration.
+
     cmake --preset release && cmake --build --preset release && ctest --preset release
     node tools/render-listening.mjs     # build/renders/cnvs-15/index.html
     build/release/tools/converse-load   # charge, R24

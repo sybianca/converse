@@ -83,7 +83,9 @@ Moteur sans JUCE et rendu hors ligne. Aucun travail d’interface avant la fin d
 
 ## J3. Plugin
 
-- [ ] **CNVS-30 Trois formats.** Bus auxiliaire mono et stéréo, identité, bypass séparé en CLAP. *Fin : auval, pluginval 5 puis 10, clap-validator.*
+- [x] **CNVS-30 Trois formats.** Bus auxiliaire mono et stéréo, identité, bypass séparé en CLAP. *Fin : auval, pluginval 5 puis 10, clap-validator.*
+  - macOS arm64, Release : auval réussi, pluginval réussi aux niveaux 5 et 10 sur le VST3, clap-validator 34 réussis, 10 ignorés, aucun échec ni avertissement.
+  - Les quatre combinaisons mono et stéréo des bus principal et auxiliaire sont vérifiées dans le binaire CLAP. Les essais dans Live et Reaper restent à faire en CNVS-32.
 - [ ] **CNVS-31 État, presets, A/B, Undo, verrou de Mix.** *Fin : R26, dix réglages d’écoute chargés à l’identique.*
 - [ ] **CNVS-32 Premier essai en hôte**, interface générique. *Fin : retour de l’utilisateur dans Live (AU, VST3) et Reaper (AU, VST3, CLAP) : side-chain, bypass, réouverture, latence.*
 

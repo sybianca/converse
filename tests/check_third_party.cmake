@@ -16,7 +16,7 @@ foreach(entry
 endforeach()
 
 # Every file that declares itself adapted from elsewhere is named by its path.
-file(GLOB_RECURSE adaptable RELATIVE "${ROOT}" "${ROOT}/engine/*" "${ROOT}/tools/*" "${ROOT}/tests/*")
+file(GLOB_RECURSE adaptable RELATIVE "${ROOT}" "${ROOT}/engine/*" "${ROOT}/plugin/*" "${ROOT}/tools/*" "${ROOT}/tests/*")
 set(unlisted "")
 foreach(f IN LISTS adaptable)
   if(NOT f MATCHES "\\.(c|cpp|h|hpp|mm|cmake|mjs|js|py|sh|txt)$")
@@ -40,7 +40,7 @@ endif()
 # The pinned commit is the checked-out submodule. A source archive has no .git and nothing to compare.
 find_program(GIT_PROGRAM git)
 if(GIT_PROGRAM AND EXISTS "${ROOT}/.git")
-  execute_process(COMMAND "${GIT_PROGRAM}" -C "${ROOT}" submodule status
+  execute_process(COMMAND "${GIT_PROGRAM}" -C "${ROOT}" submodule status --recursive
     OUTPUT_VARIABLE status RESULT_VARIABLE rc)
   if(NOT rc EQUAL 0)
     message(FATAL_ERROR "git submodule status failed: ${rc}")
@@ -48,6 +48,17 @@ if(GIT_PROGRAM AND EXISTS "${ROOT}/.git")
   # The leading space excludes "+" (another commit than recorded) and "-" (not initialised).
   if(NOT status MATCHES "(^|\n) ${catch2Commit} libs/Catch2")
     message(FATAL_ERROR "libs/Catch2 is not recorded and checked out at ${catch2Commit}:\n${status}")
+  endif()
+  if(PLUGIN)
+    foreach(path JUCE clap-juce-extensions clap-juce-extensions/clap-libs/clap clap-juce-extensions/clap-libs/clap-helpers)
+      if(NOT status MATCHES "(^|\n) ([0-9a-f]+) libs/${path}( |\n|$)")
+        message(FATAL_ERROR "Uninitialised or mismatched plugin dependency: libs/${path}")
+      endif()
+      string(FIND "${notices}" "${CMAKE_MATCH_2}" location)
+      if(location EQUAL -1)
+        message(FATAL_ERROR "Missing pin for libs/${path} in THIRD_PARTY.md")
+      endif()
+    endforeach()
   endif()
 endif()
 
@@ -59,7 +70,7 @@ endif()
 # No source or build file names a sibling project or a personal directory. This script is exempt:
 # it has to spell out what it forbids.
 file(GLOB_RECURSE sources RELATIVE "${ROOT}"
-  "${ROOT}/engine/*" "${ROOT}/tools/*" "${ROOT}/tests/*" "${ROOT}/cmake/*")
+  "${ROOT}/engine/*" "${ROOT}/plugin/*" "${ROOT}/tools/*" "${ROOT}/tests/*" "${ROOT}/cmake/*")
 list(APPEND sources CMakeLists.txt CMakePresets.json)
 list(REMOVE_ITEM sources tests/check_third_party.cmake)
 set(offending "")

@@ -36,7 +36,7 @@ converse_add_tests(converse_loop_tests
 add_test(NAME spdx_headers
   COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/check_spdx.cmake)
 add_test(NAME third_party_listed
-  COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/check_third_party.cmake)
+  COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_SOURCE_DIR} -DPLUGIN=${CONVERSE_BUILD_PLUGIN} -P ${CMAKE_CURRENT_SOURCE_DIR}/check_third_party.cmake)
 converse_add_tests(converse_mode_tests SOURCES engine/ModesTests.cpp LIBS converse_render_core converse_sources converse_loudness)
 converse_add_tests(converse_motion_tests SOURCES engine/MotionTests.cpp LIBS converse_render_core converse_sources converse_loudness)
 converse_add_tests(converse_stereo_tests SOURCES engine/StereoTests.cpp LIBS converse_render_core converse_sources converse_loudness)
@@ -49,4 +49,25 @@ converse_add_tests(converse_robust_tests SOURCES engine/RobustTests.cpp LIBS con
 if(CMAKE_NM AND NOT MSVC)
   add_test(NAME engine_calls_nothing_forbidden
     COMMAND ${CMAKE_COMMAND} -DNM=${CMAKE_NM} -DLIBRARY=$<TARGET_FILE:converse_engine> -P ${CMAKE_CURRENT_SOURCE_DIR}/check_audio_symbols.cmake)
+endif()
+
+if(TARGET Converse)
+  converse_add_tests(converse_plugin_tests SOURCES plugin/ProcessorTests.cpp
+    LIBS Converse converse_engine clap_juce_extensions)
+  target_include_directories(converse_plugin_tests PRIVATE ${CMAKE_SOURCE_DIR}/plugin)
+  target_include_directories(converse_plugin_tests SYSTEM PRIVATE ${JUCE_MODULES_DIR})
+  target_compile_definitions(converse_plugin_tests PRIVATE JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1)
+endif()
+
+if(TARGET Converse_CLAP AND UNIX)
+  add_executable(converse_clap_ports plugin/ClapPorts.cpp)
+  target_link_libraries(converse_clap_ports PRIVATE clap-core ${CMAKE_DL_LIBS})
+  converse_enable_warnings(converse_clap_ports)
+  add_dependencies(converse_clap_ports Converse_CLAP)
+  if(APPLE)
+    set(clap_path "$<TARGET_BUNDLE_DIR:Converse_CLAP>")
+  else()
+    set(clap_path "$<TARGET_FILE:Converse_CLAP>")
+  endif()
+  add_test(NAME clap_ports COMMAND converse_clap_ports "$<TARGET_FILE:Converse_CLAP>" "${clap_path}")
 endif()

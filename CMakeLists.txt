@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 cmake_minimum_required(VERSION 3.22)
 
-project(Converse VERSION 0.1.0 LANGUAGES CXX)
+project(Converse VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -12,6 +12,16 @@ include(cmake/ConverseWarnings.cmake)
 
 add_subdirectory(engine)
 add_subdirectory(tools)
+
+option(CONVERSE_BUILD_PLUGIN "Build the JUCE plug-in formats" ON)
+if(CONVERSE_BUILD_PLUGIN)
+  add_subdirectory(libs/JUCE)
+  add_subdirectory(libs/clap-juce-extensions)
+  foreach(dep clap_juce_extensions clap clap-helpers)
+    set_property(TARGET ${dep} APPEND PROPERTY INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "$<TARGET_PROPERTY:${dep},INTERFACE_INCLUDE_DIRECTORIES>")
+  endforeach()
+  add_subdirectory(plugin)
+endif()
 
 include(CTest)
 if(BUILD_TESTING)

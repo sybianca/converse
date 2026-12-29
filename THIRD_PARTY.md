@@ -21,14 +21,16 @@ Every copied file was unmodified in its own repository at that commit.
 | --- | --- | --- |
 | [Catch2](https://github.com/catchorg/Catch2), tests only | 3.16.1 (`08092139210881f01a34e60c5f2fd6afa0ea4024`) | BSL-1.0 |
 
-## Planned, not included yet
+## Plug-in dependencies (pinned submodules)
 
 | Component | Version | Licence |
 | --- | --- | --- |
 | [JUCE](https://github.com/juce-framework/JUCE) | 9.0.7 (`ae9ad0d7bc5f7a96d11c69b23c1560132aadb99a`) | AGPL-3.0 (dual-licensed; the AGPL terms apply here) |
 | [VST 3 SDK](https://github.com/steinbergmedia/vst3sdk), bundled with JUCE | 3.8.0 | MIT |
 | [clap-juce-extensions](https://github.com/free-audio/clap-juce-extensions) | `cacbc07d54a86f35c2c4430ab37cdb57b6b746da` | MIT |
-| [clap](https://github.com/free-audio/clap) and [clap-helpers](https://github.com/free-audio/clap-helpers) | 1.2.10 (`195b42a0`), `a380c978` | MIT |
+| [clap](https://github.com/free-audio/clap) and [clap-helpers](https://github.com/free-audio/clap-helpers) | 1.2.10 (`195b42a004144fab0b3cf95e9c067187d15365b7`), `a380c978f429103e08afc1d17e9efbf3e3c96ee2` | MIT |
+
+The build adapts `src/wrapper/clap-juce-wrapper.cpp` from clap-juce-extensions in the build tree only. See `cmake/ConverseClap.cmake`, `plugin/ClapPorts.h` and `plugin/ReadState.h`. Copyright 2019–2020 Paul Walker, [MIT licence](libs/clap-juce-extensions/LICENSE.md).
 
 ## Development tools, not distributed
 

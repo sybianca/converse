@@ -2,7 +2,7 @@
 
 A creative echo whose repeats wear out a little more at every pass. Fourth plug-in of the Confine, Contort and Convect family.
 
-**Status: early prototype.** There is no plug-in yet, only the audio engine under construction and offline tools. Nothing here is ready for a session.
+**Status: early prototype.** The plug-in uses a generic editor. Host testing is still pending.
 
 ![Converse window, design mockup](docs/ui/tape.png)
 
@@ -19,6 +19,10 @@ cmake --preset release
 cmake --build --preset release
 ctest --preset release
 ```
+
+The native Release build writes VST3, CLAP and (on macOS) AU bundles to `build/release/plugin/Converse_artefacts/Release/`. It does not install them. For an existing checkout, run `git submodule update --init --recursive` first. Linux build dependencies are listed in [CI](.github/workflows/ci.yml).
+
+For engine-only work configure with `cmake --preset release -DCONVERSE_BUILD_PLUGIN=OFF`. Set it back to `ON` to build the plug-in again.
 
 ## Offline tools
 
