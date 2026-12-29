@@ -1,6 +1,6 @@
 # ADR 0007 : Straight, Wide, Ping-pong et Width
 
-Statut : proposée le 28 décembre 2026 (CNVS-20). **Rien n’a encore été écouté, et R15 n’est pas tenu en Wide : une décision est demandée plus bas.** Straight n’a pas changé d’un bit : 405 rendus comparés avec le commit `4e6bb8c` (cinq modes, quatre effets en Loop et en Post, 44,1, 48 et 192 kHz).
+Statut : acceptée le 29 décembre 2026 (CNVS-20), avec un seuil de R15 révisé pour Wide. Straight n’a pas changé d’un bit : 405 rendus comparés avec le commit `4e6bb8c` (cinq modes, quatre effets en Loop et en Post, 44,1, 48 et 192 kHz).
 
 ## Ce que fait chaque réglage
 
@@ -23,9 +23,9 @@ Une seule voie parle à la fois. Sans compensation, la somme mono perdrait 6 dB 
 
 Celui qui suit la boucle passe de 5 à 10 Hz en Ping-pong, et sur la voie droite de Wide. Sinon R04 échoue en Clean neutre (−86 et −89 dBFS pour −90) : la traîne est plus forte de 6 dB, ou plus tardive de 11 ms. Coût calculé : 0,7 dB de plus à 20 Hz, 0,2 dB à 40 Hz, une seule fois.
 
-## R15 et Wide se contredisent
+## R15 révisé pour Wide
 
-À sonie stéréo égale, deux voies qui ne bougent plus ensemble perdent **3,01 dB en moyenne** une fois sommées. Le seuil, 3 LU de perte **au plus**, tombe donc sur la moyenne : un son sur deux passe, l’autre non.
+À sonie stéréo égale, deux voies qui ne bougent plus ensemble perdent **3,01 dB en moyenne** une fois sommées. Le premier seuil, 3 LU de perte **au plus**, tombait donc sur la moyenne : un son sur deux passe, l’autre non.
 
 | Perte en mono, réglages d’ouverture | Phrase | Nappe |
 | --- | --- | --- |
@@ -35,7 +35,7 @@ Celui qui suit la boucle passe de 5 à 10 Hz en Ping-pong, et sur la voie droite
 | Digital | **3,96** | **5,81** |
 | Diffuse | 2,62 | **3,32** |
 
-En gras, hors du seuil. Changer le décalage n’y change rien : de 1 à 30 ms, aucune valeur ne passe dans les dix cas.
+En gras, hors de ce premier seuil. Changer le décalage n’y change rien : de 1 à 30 ms, aucune valeur ne passe dans les dix cas.
 
 | Voie droite | Perte moyenne | Pire cas | Hors du seuil |
 | --- | --- | --- | --- |
@@ -47,11 +47,12 @@ En gras, hors du seuil. Changer le décalage n’y change rien : de 1 à 30 ms, 
 
 La perte moyenne est prise sur ces dix cas et sur onze sons de l’utilisateur dans les cinq modes. Essayés sans succès, avec un retard de 6 à 25 ms : mélanger à la voie droite une part de son non retardé (0,3 à 0,7), ou ne pas retarder les graves (sous 250, 500 ou 1 000 Hz).
 
-**Le seuil n’a pas été touché.** Le test de Wide porte la marque `[!shouldfail]` : il affiche les mesures, et deviendra rouge le jour où Wide tiendra le seuil. Décision demandée à l’utilisateur :
+**Décision de l’utilisateur, le 29 décembre 2026 : garder le son, et juger R15 en Wide sur 3,5 LU de perte au plus en moyenne et 6 LU au plus dans chaque cas.** Mesuré : 3,29 et 5,81. La méthode, les sources, et les seuils de Width et de Ping-pong ne changent pas.
 
-1. Juger R15 en Wide sur la perte moyenne, avec un pire cas à fixer. Le son reste celui de SPEC.
-2. Monter Wide de 3 dB, comme Ping-pong. Le seuil passerait de justesse sur les dix cas (2,8 LU au pire, calculé), pas sur tous les sons, et Wide paraîtrait plus fort que Straight.
-3. Resserrer Wide : moins de Wobble opposé et presque pas de retard. À concevoir et à mesurer.
+- 3,5 laisse un demi-LU au-dessus des 3,01 dB de la théorie. 6 dB est ce que perdrait la somme si une voie disparaissait.
+- Ces seuils sont fixés après la mesure, et de peu au-dessus : ils gardent le son d’une régression, ils ne prouvent pas qu’il est bon.
+
+Écartés : monter Wide de 3 dB, qui l’aurait fait paraître plus fort que Straight ; resserrer Wide.
 
 ## Charge
 
@@ -59,4 +60,10 @@ La perte moyenne est prise sur ces dix cas et sur onze sons de l’utilisateur d
 
 ## Écoute
 
-`tools/render-samples.mjs stereo`, sur les sons de l’utilisateur. Le décalage de Wide se règle dans `converse-render` par `--wide-delay`, le temps du choix.
+`tools/render-samples.mjs stereo`, sur les sons de l’utilisateur, à l’aveugle et au casque.
+
+- **Décalage, 6, 11, 18 et 25 ms** : « tous très larges », « impossible à distinguer », 4 ou 5 sur 5. Seule exception, 18 ms sur une voix, « un peu plus à gauche ». **11 ms gardé.**
+- **En mono, batterie dans Tape** : le recul de l’écho n’est pas gênant (environ 3,4 dB à 11 ms). Le pire cas, la nappe dans Digital, n’a pas été écouté.
+- Aucun retour sur Ping-pong, Width et Phaser en Wide.
+
+`--wide-delay`, dans `converse-render`, ne sert qu’à ces comparaisons.

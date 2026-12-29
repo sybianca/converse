@@ -44,10 +44,11 @@ Moteur sans JUCE et rendu hors ligne. Aucun travail d’interface avant la fin d
 
 ## J2. Moteur complet
 
-- [ ] **CNVS-20 Stéréo.** Straight, Wide, Ping-pong, Width. *Fin : R15 et écoute en mono. Choisir le décalage de Wide.* Détails dans l’[ADR 0007](adr/0007-stereo.md).
-  - Moteur et tests faits. Straight identique au bit près. R15 tenu par Width et Ping-pong, R04, R07, R20, R21 et la stabilité revérifiés en Wide et en Ping-pong.
-  - **Reste ouvert : R15 n’est pas tenu en Wide**, à aucun décalage de 1 à 30 ms (jusqu’à 5,8 LU de perte pour 3). Décision de l’utilisateur attendue.
-  - **Reste ouvert : écoute**, en stéréo puis en mono (`tools/render-samples.mjs stereo`).
+- [x] **CNVS-20 Stéréo.** Straight, Wide, Ping-pong, Width. *Fin : R15 et écoute en mono. Choisir le décalage de Wide.* Détails dans l’[ADR 0007](adr/0007-stereo.md).
+  - Straight identique au bit près. R15 tenu, R04, R07, R20, R21 et la stabilité revérifiés en Wide et en Ping-pong.
+  - **Seuil de R15 en Wide révisé avec l’accord de l’utilisateur, le 29 décembre 2026** : 3,5 LU de perte au plus en moyenne et 6 au pire (mesuré : 3,29 et 5,81), au lieu de 3 au plus, tenu à aucun décalage de 1 à 30 ms.
+  - Écoute au casque : de 6 à 25 ms, « impossible à distinguer », « tous très larges ». **11 ms gardé.** En mono, le recul de l’écho n’est pas gênant.
+  - Sans retour d’écoute : Ping-pong, Width et Motion en Wide. À réécouter avec les transitions (CNVS-22).
 - [ ] **CNVS-21 Ducking.** Reprise de `Ducker.h`. *Fin : R16 à R19. Écoute du dialogue en Input sur phrases à 120, 90, 60 et 40 BPM, Release de 150 à 3 000 ms.*
 - [ ] **CNVS-22 Transitions.** Modes, Motion, Loop et Post, Stereo. *Fin : R08 sur tous les réglages, R10.*
 - [ ] **CNVS-23 Tempo.** *Fin : règles de SPEC à 40, 120, 400 BPM, sans tempo, tempo perdu en lecture.*

@@ -161,7 +161,7 @@ Sauf mention, 48 kHz, blocs de 128, Mix 100 %, ducking à 0. Les seuils repris d
 | R12 | Repliement non demandé | Sinus à 5 et 9 kHz, −12 dBFS, Drive 50 %, hors Digital | Plus forte raie non harmonique | Sous −60 dBc à la première répétition |
 | R13 | Repliement voulu | Même sinus, Digital, Wear 0 puis 60 % | Raies repliées | Wear 0 : sous −60 dBc, seul le grain de quantification reste. Wear 60 % : mêmes fréquences à 44,1 et 192 kHz, à 1 Hz près |
 | R14 | Loop s’accumule, Post non | Phrase, chaque effet, en Clean à Drive, Wear et Wobble 0, un cycle de Motion par répétition, autres réglages par défaut | Écart avec le rendu sans Motion, répétitions 1 et 5 | Loop : au moins doublé. Post : à 20 % près |
-| R15 | Écoute en mono | Phrase et nappe mono, trois réglages Stereo, Width 0, 100, 200 % | Sonie de la somme mono | Width : 0,1 LU. Ping-pong contre Straight : 1 LU. Wide : perte de 3 LU au plus |
+| R15 | Écoute en mono | Phrase et nappe mono, trois réglages Stereo, Width 0, 100, 200 % | Sonie de la somme mono | Width : 0,1 LU. Ping-pong contre Straight : 1 LU. Wide, phrase et nappe dans les cinq modes : perte de 3,5 LU au plus en moyenne, et de 6 LU au plus dans chaque cas |
 | R16 | Parité du ducking | Mêmes entrées dans `Ducker` de Confine et de Converse, 44,1 à 192 kHz, réglages mobiles | Gains Effect et Dry, échantillon par échantillon | Identiques au bit près |
 | R17 | Ducking transparent à 0 | Phrase, Source, Threshold et Release quelconques | Différence avec un moteur sans ducking | Nulle au bit près |
 | R18 | Ducking hors de la boucle | Phrase, Effect 100 % pendant 2 s | Écho après la remontée, comparé à un rendu sans ducking | Identique au bit près une fois le gain revenu à 1 |

@@ -463,19 +463,27 @@ TEST_CASE ("With one output, Stereo and Width change nothing", "[stereo]")
     CHECK (y[2] == y[0]);
 }
 
-// OPEN, not met: docs/adr/0007. Two sides that no longer move together lose 3 dB on average once added, so half of all
-// sounds pass this limit and half do not, whatever the delay. The limit is the one of SPEC.md: the tag only says that the
-// failure is known, and this test turns red the day Wide meets it. The decision belongs to the user.
-TEST_CASE ("R15 Wide in mono", "[R15][stereo][!shouldfail]")
+// Two sides that no longer move together lose 3 dB on average once added, some sounds more and some less, whatever the
+// delay: hence a limit on the mean and another on each case (docs/adr/0007).
+TEST_CASE ("R15 Wide in mono", "[R15][stereo]")
 {
+    constexpr double kMeanLossLu = 3.5, kWorstLossLu = 6.0;
+    double sum = 0.0;
+    int cases = 0;
     for (const auto& [name, source] : { std::pair { "phrase", tools::Source::Phrase }, std::pair { "pad", tools::Source::Pad } })
         for (int mode = 0; mode < 5; ++mode)
         {
             const double change = fromStraight (mode, kWide, mono (source, 6.0));
-            std::printf ("R15 | %s, %s, Wide | %+.2f LU from Straight in mono | -3\n", modeName (mode), name, change);
+            std::printf ("R15 | %s, %s, Wide | %+.2f LU from Straight in mono | %.1f\n", modeName (mode), name, change, -kWorstLossLu);
             CAPTURE (name, mode, change);
-            CHECK (change >= -3.0);
+            CHECK (change >= -kWorstLossLu);
+            sum += change;
+            ++cases;
         }
+    const double mean = sum / cases;
+    std::printf ("R15 | Mean of %d cases, Wide | %+.2f LU from Straight in mono | %.1f\n", cases, mean, -kMeanLossLu);
+    CHECK (cases == 10);
+    CHECK (mean >= -kMeanLossLu);
 }
 
 #define FOR_EACH_MODE(name, tag, call) \
