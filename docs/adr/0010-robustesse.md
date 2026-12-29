@@ -1,6 +1,6 @@
 # ADR 0010 : Robustesse
 
-CNVS-24. Statut : mesuré le 29 décembre 2026. **La lecture de R22 attend l’accord de l’utilisateur.**
+CNVS-24. Statut : accepté le 29 décembre 2026, lecture de R22 comprise.
 
 ## Défaut corrigé
 
@@ -13,13 +13,13 @@ La quantification de Digital calculait une constante à son premier passage, dan
 
 ## R22 : à quoi comparer
 
-SPEC demande 0,5 LU, une seconde après la reprise, sans dire par rapport à quoi. Trois lectures, sur la nappe :
+SPEC demandait 0,5 LU, une seconde après la reprise, sans dire par rapport à quoi. Trois lectures, sur la nappe :
 
 | Comparaison | Écart | Cause |
 | --- | --- | --- |
 | Moteur qui ne s’est jamais arrêté | 1,13 LU | Les anciennes répétitions sont parties. À 68 % de Feedback, la ligne met environ 2 s à se remplir |
 | Le même, une fois son ancien écho éteint | 0,60 LU | Wobble n’en est pas au même point. Sans aucun arrêt, il fait déjà varier la sonie de 1,6 LU au plus d’un instant à l’autre |
-| **Le même, à Wobble 0** | **0,08 LU** | Lecture retenue par le test |
+| **Le même, à Wobble 0** | **0,08 LU** | Lecture acceptée par l’utilisateur, inscrite dans SPEC |
 
 R22 vient de Contort, où une correction de niveau repartait de zéro. C’est ce que la troisième lecture isole. Un second essai le confirme en Clean : la remise à zéro n’enlève que l’ancien écho, à 10⁻⁶ près.
 

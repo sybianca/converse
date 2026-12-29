@@ -73,10 +73,10 @@ Moteur sans JUCE et rendu hors ligne. Aucun travail d’interface avant la fin d
 - [x] **CNVS-23 Tempo.** *Fin : règles de SPEC à 40, 120, 400 BPM, sans tempo, tempo perdu en lecture.*
   - Première répétition sur l’échantillon attendu pour les 21 notes. Deux défauts corrigés : Time glissait depuis 120 BPM au premier bloc, et un tempo perdu tout près de 120 BPM n’y revenait pas exactement : [ADR 0009](adr/0009-tempo.md).
   - Réglages tenus : 605 rendus identiques à l’octet près. Pas d’écoute : rien ne change une fois le son lancé. À vérifier en hôte avec le plugin.
-- [ ] **CNVS-24 Robustesse.** *Fin : R20 à R22, R25, de 44,1 à 192 kHz et de 1 à 2 048 échantillons. Valeurs non finies, dénormaux, réglages aléatoires pendant 10 min.*
+- [x] **CNVS-24 Robustesse.** *Fin : R20 à R22, R25, de 44,1 à 192 kHz et de 1 à 2 048 échantillons. Valeurs non finies, dénormaux, réglages aléatoires pendant 10 min.*
   - Tout passe, mesures dans l’[ADR 0010](adr/0010-robustesse.md). Un défaut corrigé : Digital prenait une garde, donc un verrou possible, à son premier passage.
   - R25 est désormais surveillé dans tous les programmes de test.
-  - **À trancher avant de cocher** : R22 ne dit pas à quoi comparer. Le test compare à Wobble 0, contre un moteur dont l’ancien écho s’est éteint.
+  - R22 précisé dans SPEC avec l’accord de l’utilisateur : à Wobble 0, contre un moteur dont l’ancien écho s’est éteint. 0,08 LU au plus pour 0,5.
 - [ ] **CNVS-25 Charge et veille.** *Fin : R24, pire bloc pendant une rafale de modes publié à part.*
 
 ## J3. Plugin

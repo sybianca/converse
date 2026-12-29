@@ -168,7 +168,7 @@ Sauf mention, 48 kHz, blocs de 128, Mix 100 %, ducking à 0. Les seuils repris d
 | R19 | Sidechain sans signal, bus mono et stéréo | Phrase forte, bus absent, muet, mono, stéréo | Réduction | 0 dB sans signal ; 24 dB ± 0,5 à 6 dB au-dessus du seuil (C) |
 | R20 | Taille de bloc | Phrase, blocs de 1, 32, 128, 2 048 et tailles variables, réglages fixes | Différence avec les blocs de 128 | Nulle au bit près |
 | R21 | Reproductible | Deux rendus après `reset()`, souffle et Wobble actifs | Différence | Nulle au bit près |
-| R22 | Pas de saut à la réactivation | Nappe, préparation, remise à zéro et réouverture de session | Sonie 1 s après la reprise | 0,5 LU |
+| R22 | Pas de saut à la réactivation | Nappe, Wobble 0, préparation, remise à zéro et réouverture de session | Sonie 1 s après la reprise, comparée à un moteur resté en marche dont l’ancien écho s’est éteint ([ADR 0010](adr/0010-robustesse.md)) | 0,5 LU |
 | R23 | Rythme de Diffuse | Caisse claire, Wear 100 %, Feedback 60 % | Autocorrélation de l’enveloppe au retard Time | Pic net, au moins 6 dB au-dessus du creux voisin, jusqu’à la cinquième |
 | R24 | Charge sur M4, 128 échantillons, pire mode, changement de mode compris | Phrase | Temps CPU du thread | 5 % d’un cœur (C) |
 | R25 | Thread audio | Tous les essais ci-dessus | Allocations et verrous | Aucun (C) |
