@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <type_traits>
 
 namespace converse
 {
@@ -11,12 +12,13 @@ namespace
 {
 constexpr double kRampMs = 20.0;
 constexpr double kStereoFadeMs = 50.0;
+constexpr double kModePrimeMs = 10.0, kModeFadeMs = 50.0;
 constexpr int kCoefficientPeriod = 16; // internal samples between two updates of a moving filter
 constexpr double kLagOfTime = 0.1; // Diffuse needs half of it at rest; its lag is slower than Time to come down
 constexpr double kDcCornerHz = 5.0;
 
 constexpr double kDrivePushDb = 30.0;     // at Drive 100 %
-constexpr std::array kDriveMakeupShare { 0.5, 0.5, 0.5, 0.5, 0.5 }; // of the push, given back after the loop, for each mode
+constexpr double kDriveMakeupShare = 0.5; // of the push, given back after the loop, in every mode
 
 // Wear in Clean: one pole on each side, sliding towards the middle.
 constexpr double kWearLowFromHz = 10.0, kWearLowToHz = 220.0;
@@ -34,9 +36,9 @@ double blend (double x, Filter& filter, const Shape& shape, double amount) noexc
 }
 } // namespace
 
-double driveMakeup (Mode mode, double drive) noexcept
+double driveMakeup (double drive) noexcept
 {
-    return std::pow (10.0, kDriveMakeupShare[static_cast<std::size_t> (mode)] * kDrivePushDb * drive / 20.0);
+    return std::pow (10.0, kDriveMakeupShare * kDrivePushDb * drive / 20.0);
 }
 
 void EchoLoop::Cutoff::set (double hz, int ramp) noexcept
@@ -74,7 +76,8 @@ void EchoLoop::Channel::clearFilters() noexcept
     highCut.reset();
     wearLow.reset();
     wearHigh.reset();
-    worn.reset();
+    for (auto& chain : worn)
+        chain.reset();
     loopMotion.clear();
     dc.reset();
 }
@@ -89,7 +92,8 @@ void EchoLoop::prepare (double hostRate, double longestTimeMs)
     {
         channel.converter.prepare (factor_);
         channel.line.prepare (longest);
-        channel.worn.prepare (rate_);
+        for (auto& chain : channel.worn)
+            chain.prepare (rate_);
         channel.loopMotion.prepare (rate_);
         channel.postMotion.prepare (rate_);
         channel.dc.prepare (rate_, kDcCornerHz);
@@ -101,7 +105,10 @@ void EchoLoop::prepare (double hostRate, double longestTimeMs)
     headStart_ = headStart;
     motion_.prepare (rate_, 0.5 * headStart);
     path_.prepare (rate_, headStart);
-    worn_.prepare (rate_, 0.5 * headStart);
+    for (auto& shape : worn_)
+        shape.prepare (rate_, 0.5 * headStart);
+    turnFade_ = std::max (1, static_cast<int> (std::lround (kModeFadeMs * rate_ / 1000.0)));
+    turnLength_ = turnFade_ + static_cast<int> (std::lround (kModePrimeMs * rate_ / 1000.0));
 }
 
 // A whole number of internal samples, so that the right channel loses no highs.
@@ -112,6 +119,9 @@ void EchoLoop::setWideDelayMs (double ms) noexcept
 
 void EchoLoop::reset() noexcept
 {
+    if (settings_.mode != mode_)
+        changeMode();
+    turnLeft_ = 0;
     rightLine_.reset();
     cross_.reset (cross_.target());
     late_.reset (late_.target());
@@ -128,32 +138,28 @@ void EchoLoop::reset() noexcept
     for (auto* cutoff : { &lowCut_, &highCut_, &wearLow_, &wearHigh_ })
         cutoff->reset();
     path_.reset();
-    worn_.reset();
+    worn_[chain_].reset();
     motion_.reset();
     tick_ = 0;
     updateCoefficients();
+    pushGlide_.reset (pushGlide_.target());
+    push_ = pushGlide_.value();
 }
 
 void EchoLoop::set (const Settings& s) noexcept
 {
-    if (s.mode != mode_)
-    {
-        // The line keeps its content. The crossfade between two chains comes with CNVS-22.
-        mode_ = s.mode;
-        for (auto& channel : channels_)
-        {
-            channel.wearLow.reset();
-            channel.wearHigh.reset();
-            channel.worn.reset();
-        }
-    }
-    worn_.set (s.mode, s.wear, s.wobble, s.timeMs);
+    settings_ = s;
+    if (s.mode != mode_ && turnLeft_ == 0)
+        changeMode();
+    else
+        setChains();
     motion_.set (s.motion);
-    path_.setMode (s.mode);
     path_.setTimeMs (s.timeMs);
     path_.setWobble (s.wobble);
     const bool wide = s.stereo == Stereo::Wide;
-    worn_.setWide (wide);
+    worn_[chain_].setWide (wide);
+    if (turnLeft_ > 0)
+        worn_[1 - chain_].setWide (wide);
     motion_.setWide (wide);
     path_.setWide (wide);
     late_.setTarget (wide ? 1.0 : 0.0, stereoRamp_);
@@ -167,9 +173,39 @@ void EchoLoop::set (const Settings& s) noexcept
     stale_ = moving_ = true;
 }
 
+void EchoLoop::setChains() noexcept
+{
+    worn_[chain_].set (mode_, settings_.wear, settings_.wobble, settings_.timeMs);
+    if (turnLeft_ > 0)
+        worn_[1 - chain_].set (leaving_, settings_.wear, settings_.wobble, settings_.timeMs);
+}
+
+// The line keeps its content. The new chain starts from the clocks, the draws and the settings of the other.
+void EchoLoop::changeMode() noexcept
+{
+    leaving_ = mode_;
+    mode_ = settings_.mode;
+    static_assert (std::is_trivially_copyable_v<WornShape>); // on the audio thread: no memory taken
+    worn_[1 - chain_] = worn_[chain_];
+    chain_ = 1 - chain_;
+    turnLeft_ = turnLength_;
+    setChains();
+    worn_[chain_].updateCoefficients();
+    path_.setMode (mode_);
+    for (auto& channel : channels_)
+    {
+        channel.worn[chain_].reset();
+        if (mode_ == Mode::Clean)
+        {
+            channel.wearLow.reset();
+            channel.wearHigh.reset();
+        }
+    }
+}
+
 void EchoLoop::updateCoefficients() noexcept
 {
-    push_ = std::pow (10.0, kDrivePushDb * drive_.value() / 20.0) - 1.0;
+    pushGlide_.setTarget (std::pow (10.0, kDrivePushDb * drive_.value() / 20.0) - 1.0, kCoefficientPeriod);
     lowCutShape_ = SecondOrderCoefficients::highPass (lowCut_.hz(), rate_);
     highCutShape_ = SecondOrderCoefficients::lowPass (highCut_.hz(), rate_);
     wearLowShape_ = FirstOrderCoefficients::highPass (wearLow_.hz(), rate_);
@@ -200,7 +236,12 @@ void EchoLoop::advanceControls() noexcept
     const bool refresh = tick_ % static_cast<std::uint32_t> (kCoefficientPeriod) == 0;
     if (stale_ && refresh)
         updateCoefficients();
-    worn_.advance (push_, feedback_.value(), refresh);
+    push_ = pushGlide_.next();
+    if (turnLeft_ > 0 && --turnLeft_ == 0 && settings_.mode != mode_)
+        changeMode();
+    worn_[chain_].advance (push_, feedback_.value(), refresh);
+    if (turnLeft_ > 0)
+        worn_[1 - chain_].advance (push_, feedback_.value(), refresh);
     motion_.advance (feedback_.value(), refresh, kCoefficientPeriod);
     ++tick_;
 }
@@ -261,6 +302,12 @@ float EchoLoop::bound (Channel& c, double x) noexcept
     return 0.0f;
 }
 
+void EchoLoop::wear (std::array<double, kChannels>& x, std::size_t count, std::size_t chain, Mode mode) noexcept
+{
+    for (std::size_t c = 0; c < count; ++c)
+        x[c] = mode == Mode::Clean ? clean (channels_[c], x[c]) : channels_[c].worn[chain].process (x[c], worn_[chain], static_cast<int> (c));
+}
+
 void EchoLoop::pass (std::array<double, kChannels>& x, int channels) noexcept
 {
     const auto count = static_cast<std::size_t> (channels);
@@ -268,12 +315,18 @@ void EchoLoop::pass (std::array<double, kChannels>& x, int channels) noexcept
     for (std::size_t c = 0; c < count; ++c)
         x[c] = cut (channels_[c], x[c]);
 
-    if (mode_ == Mode::Clean)
-        for (std::size_t c = 0; c < count; ++c)
-            x[c] = clean (channels_[c], x[c]);
+    if (turnLeft_ == 0)
+        wear (x, count, chain_, mode_);
     else
+    {
+        auto old = x;
+        wear (old, count, 1 - chain_, leaving_);
+        wear (x, count, chain_, mode_);
+        // Between two chains of gain 1 at most, the gain stays 1 at most.
+        const double t = std::max (0.0, 1.0 - static_cast<double> (turnLeft_) / turnFade_), amount = t * t * (3.0 - 2.0 * t);
         for (std::size_t c = 0; c < count; ++c)
-            x[c] = channels_[c].worn.process (x[c], worn_, static_cast<int> (c));
+            x[c] = old[c] + amount * (x[c] - old[c]);
+    }
 
     if (channels == 2)
         MotionChannel::processBoth (left.loopMotion, right.loopMotion, x, motion_, MotionPlace::Loop);
@@ -297,7 +350,7 @@ void EchoLoop::process (const float* in, float* out, int channels) noexcept
         const auto& now = path_.now();
         const auto& late = path_.late();
         const auto aimOutput = [&] (const HeadPath::Position& p) { return aim (p, headStart_, 1.0, motion_.delay (MotionPlace::Loop) + motion_.delay (MotionPlace::Post)); };
-        const auto aimLoop = [&] (const HeadPath::Position& p) { return aim (p, worn_.lag(), kLagOfTime, motion_.delay (MotionPlace::Loop)); };
+        const auto aimLoop = [&] (const HeadPath::Position& p) { return aim (p, worn_[chain_].lag(), kLagOfTime, motion_.delay (MotionPlace::Loop)); };
         const Heads output = aimOutput (now), loop = aimLoop (late);
         // The right channel reads at the same places, but in Wide.
         const bool outputApart = channels == 2 && now.apart(), loopApart = channels == 2 && late.apart();

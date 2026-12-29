@@ -46,6 +46,14 @@ public:
     void reset() noexcept;
     void set (const Settings&) noexcept;
 
+    // The output heads, as delays between the input and what is heard, in host samples.
+    struct Heard { double from, to, fade; };
+    Heard heard() const noexcept
+    {
+        const auto& p = path_.now();
+        return { p.from / factor_, p.to / factor_, p.fade };
+    }
+
     // How late the right channel is in Wide. For listening tests: jumps if the echo is playing.
     void setWideDelayMs (double) noexcept;
 
@@ -71,7 +79,7 @@ private:
         DelayLine line;
         SecondOrderFilter lowCut, highCut;
         FirstOrderFilter wearLow, wearHigh;
-        WornChannel worn;
+        std::array<WornChannel, 2> worn; // one for each chain
         MotionChannel loopMotion, postMotion;
         DcBlocker dc;
         void clearFilters() noexcept;
@@ -84,6 +92,8 @@ private:
         double read (const DelayLine&) const noexcept;
     };
 
+    void setChains() noexcept;
+    void changeMode() noexcept;
     void advanceControls() noexcept;
     void advanceRamps() noexcept;
     void updateCoefficients() noexcept;
@@ -91,11 +101,17 @@ private:
     void pass (std::array<double, kChannels>& x, int channels) noexcept; // x: input and return, then what the lines take
     static float bound (Channel&, double x) noexcept;
     double clean (Channel&, double x) const noexcept;
+    void wear (std::array<double, kChannels>& x, std::size_t count, std::size_t chain, Mode) noexcept;
     double cut (Channel&, double x) const noexcept;
 
     std::array<Channel, kChannels> channels_;
-    Mode mode_ = Mode::Clean;
-    WornShape worn_;
+    // A change of mode: for a while two chains wear the same sound, the one of `mode_` and the one of `leaving_`. The new
+    // one first fills its filters unheard, then comes in. A change that comes meanwhile waits, and only the last one.
+    std::array<WornShape, 2> worn_;
+    std::size_t chain_ = 0; // that of `mode_`
+    Mode mode_ = Mode::Clean, leaving_ = Mode::Clean;
+    int turnLeft_ = 0, turnFade_ = 1, turnLength_ = 1; // samples
+    Settings settings_;
     MotionShape motion_;
     HeadPath path_;
     double rate_ = 96000.0; // internal
@@ -112,12 +128,13 @@ private:
     ReadPoint wideTap_;
     int stereoRamp_ = 1;
     Cutoff lowCut_, highCut_, wearLow_, wearHigh_;
+    LinearRamp<double> pushGlide_; // joins the values that updateCoefficients() finds
     double push_ = 0.0; // Drive as a gain minus 1
     SecondOrderCoefficients lowCutShape_, highCutShape_;
     FirstOrderCoefficients wearLowShape_, wearHighShape_;
 };
 
 // Level given back after the loop for what Drive takes from it. A fixed function of the setting: nothing learns.
-double driveMakeup (Mode, double drive) noexcept;
+double driveMakeup (double drive) noexcept;
 
 } // namespace converse

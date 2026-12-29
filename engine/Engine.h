@@ -6,6 +6,7 @@
 
 #include "Ducker.h"
 #include "EchoLoop.h"
+#include "LateGain.h"
 #include "ParamTable.h"
 #include "Ramp.h"
 #include "Tempo.h"
@@ -66,10 +67,12 @@ private:
     int rampLength_ = 1;
     bool changed_ = true; // some setting, since the targets were last computed
     EchoLoop loop_;
+    LateGain lateMakeup_;
     std::array<double, 2> effectDcHz_ {};
     std::array<DcBlocker, 2> effectDc_; // the clip that ends each pass can rectify a lopsided wave (docs/adr/0002)
     Ramp inputGate_; // input of the loop, closed by Bypass
-    Ramp makeup_;    // level that Drive takes in the loop, given back here
+    LinearRamp<double> drive_;
+    float makeup_ = 1.0f; // level that Drive takes in the loop, given back here; the target of drive_
     Ramp width_;     // of the effect: 0, mono; 1, as the loop gives it
     Ducker ducker_;  // on the effect and on the dry sound, out of the loop
     Ramp wet_;       // Mix, forced to 0 by Bypass

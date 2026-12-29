@@ -19,7 +19,8 @@ using params::Id;
 
 constexpr int kBlock = 128, kTakes = 3;
 
-double share (double rate, int mode, int effect, int stereo, double seconds)
+// `other`: a mode to change to and back from every `changeMs`; -1: none.
+double share (double rate, int mode, int effect, int stereo, double seconds, int other = -1, double changeMs = 0.0)
 {
     static const auto phrase = tools::makeSource (tools::Source::Phrase, 48000.0, 4.0); // its rate does not matter here
     Engine engine;
@@ -43,6 +44,12 @@ double share (double rate, int mode, int effect, int stereo, double seconds)
             for (std::size_t c = 0; c < 2; ++c)
                 for (std::size_t i = 0; i < kBlock; ++i)
                     block[c][i] = phrase.channels[c][(b * kBlock + i) % phrase.frames()];
+            if (other >= 0)
+            {
+                const auto every = std::max<std::size_t> (1, static_cast<std::size_t> (changeMs * rate / 1000.0 / kBlock));
+                if (b % every == 0)
+                    engine.setParameter (Id::Mode, (b / every) % 2 == 0 ? other : mode);
+            }
             engine.process (p.data(), 2, p.data(), 2, kBlock);
         }
         best = std::min (best, static_cast<double> (std::clock() - start) / CLOCKS_PER_SEC);
@@ -71,5 +78,18 @@ int main (int argc, char** argv)
                 std::printf ("\n");
             }
     std::printf ("worst %.2f %% of one core, 5 allowed (R24)\n", worst);
+
+    // Two chains run during a change of mode. Four changes a second, then without a rest.
+    double worstFour = 0.0, worstAlways = 0.0;
+    for (int mode = 0; mode < 5; ++mode)
+        for (int other = mode + 1; other < 5; ++other)
+        {
+            const double four = share (192000.0, mode, 3, 1, seconds, other, 250.0), always = share (192000.0, mode, 3, 1, seconds, other, 61.0);
+            worstFour = std::max (worstFour, four);
+            worstAlways = std::max (worstAlways, always);
+            std::printf ("192 kHz Shift Wide, %s and %s | a change every 250 ms %.2f %%, always changing %.2f %%\n", kModes[static_cast<std::size_t> (mode)],
+                         kModes[static_cast<std::size_t> (other)], four, always);
+        }
+    std::printf ("worst with changes of mode %.2f %%, always changing %.2f %%\n", worstFour, worstAlways);
     return 0;
 }

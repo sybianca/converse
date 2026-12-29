@@ -55,6 +55,7 @@ void Engine::prepare (double sampleRate, int /*maxBlockSize*/)
     changed_ = true; // ramps and delays count in samples
     rampLength_ = std::max (1, static_cast<int> (std::lround (kRampMs * sampleRate / 1000.0)));
     loop_.prepare (sampleRate, timeInfo().max);
+    lateMakeup_.prepare (static_cast<int> (std::ceil ((timeInfo().max + HeadPath::kLongestSwingMs) * sampleRate / 1000.0)));
     for (auto& dc : effectDc_)
         dc.prepare (sampleRate, kEffectDcCornerHz);
     effectDcHz_.fill (kEffectDcCornerHz);
@@ -70,7 +71,8 @@ void Engine::reset() noexcept
     const auto duck = duckTargets();
     ducker_.prepare (sampleRate_, duck.effect, duck.dry, duck.thresholdDb, duck.releaseMs);
     inputGate_.reset (inputGate_.target());
-    makeup_.reset (makeup_.target());
+    drive_.reset (drive_.target());
+    lateMakeup_.reset (makeup_);
     width_.reset (width_.target());
     wet_.reset (wet_.target());
     output_.reset (output_.target());
@@ -147,7 +149,8 @@ void Engine::updateTargets() noexcept
     motion.grainMs = parameter (Id::PitchGrain);
     motion.timeMs = loop.timeMs;
     loop_.set (loop);
-    makeup_.setTarget (static_cast<float> (driveMakeup (loop.mode, loop.drive)), rampLength_);
+    drive_.setTarget (loop.drive, rampLength_);
+    makeup_ = static_cast<float> (driveMakeup (loop.drive));
 
     width_.setTarget (static_cast<float> (share (Id::Width)), rampLength_);
     const auto duck = duckTargets();
@@ -191,7 +194,8 @@ void Engine::process (const float* const* in, int numIn, float* const* out, int 
     for (int i = 0; i < numSamples; ++i)
     {
         const float gate = inputGate_.next();
-        const float makeup = makeup_.next();
+        drive_.next();
+        lateMakeup_.write (drive_.moving() ? static_cast<float> (driveMakeup (drive_.value())) : makeup_);
         const float width = width_.next();
         const float wet = wet_.next();
         const float gain = output_.next();
@@ -208,6 +212,10 @@ void Engine::process (const float* const* in, int numIn, float* const* out, int 
             key = { sideLeft != nullptr ? finite (sideLeft[i]) : 0.0f, sideRight != nullptr ? finite (sideRight[i]) : 0.0f };
         const auto duck = ducker_.next (key[0], key[1]);
         loop_.process (fed.data(), effect.data(), numOut);
+        const auto [from, to, fade] = loop_.heard();
+        float makeup = lateMakeup_.read (to);
+        if (fade < 1.0)
+            makeup += static_cast<float> (1.0 - fade) * (lateMakeup_.read (from) - makeup);
         for (int ch = 0; ch < numOut; ++ch)
         {
             const auto c = static_cast<std::size_t> (ch);

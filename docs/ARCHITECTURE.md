@@ -148,6 +148,7 @@ Sous 20 ms l’oreille entend une note (200 Hz à 5 ms), les écarts de réponse
 - **Mode.** Les deux chaînes traitent la même somme pendant 60 ms : 10 ms d’amorçage, 50 ms de fondu à gain constant, avant l’écriture. En rafale, seule la dernière destination attend. Une troisième chaîne n’est jamais nécessaire.
 - **Time.** Vitesse de lecture bornée entre ¼ et 1,52 fois (2 fois pour Tape). De 2 000 à 20 ms, un glissement dure alors environ 3,9 s, 2,5 s pour Tape ; dans l’autre sens, 2,7 à 3,1 s. Une lecture à 4 fois, prévue au départ, casse R08 ([ADR 0004](adr/0004-mouvement-de-time.md)). Les modes à fondu enchaînent les fondus : pas de glissement, mais un effet de crans possible lors d’une automation continue.
 - **Stereo.** Fondu de 50 ms sur les gains du croisement.
+- **Drive.** La compensation de niveau suit le son dans la ligne : un écho déjà lancé garde celle de son écriture ([ADR 0008](adr/0008-transitions.md)).
 - **Réglages continus.** Rampes de 20 ms, en octaves pour les fréquences. Profondeur de Wobble : une seconde, car elle déplace la tête ([ADR 0002](adr/0002-boucle-clean.md)). Traitement interne par tranches de 32 échantillons au plus.
 - **Automation.** JUCE ne transmet pas la position des changements dans le bloc. Ils sont lus en début de bloc puis lissés, comme dans Confine et Contort. À 2 048 échantillons, une automation rapide de Time avance donc par marches de 43 ms, lissées.
 

@@ -84,6 +84,9 @@ double fullness (double wear) noexcept
     return in * in * (3.0 - 2.0 * in);
 }
 
+double keepOf (double wear) noexcept { return wear > 0.0 ? 1.0 - (1.0 - kDiffuseKeep) * fullness (wear) : kDiffuseKeep; }
+double diffusedAt (double wear) noexcept { return wear > 0.0 ? 1.0 : 0.0; }
+
 int rampOf (double ms, double rate) noexcept { return std::max (1, static_cast<int> (std::lround (samplesIn (ms, rate)))); }
 
 // Slope 1 at the origin and concave, like every saturation of the loop.
@@ -162,6 +165,8 @@ void WornShape::reset() noexcept
 {
     wear_.reset (wear_.target());
     wobble_.reset (wobble_.target());
+    keep_.reset (keepOf (wear_.target()));
+    diffused_.reset (diffusedAt (wear_.target()));
     updateLengths (0);
     updateCoefficients();
     // Clocks start when the first input sample arrives, whatever the conversion took: same sound at every rate.
@@ -202,6 +207,8 @@ void WornShape::set (Mode mode, double wear, double wobble, double timeMs) noexc
     wear_.setTarget (wear, rampLength_);
     wobble_.setTarget (wobble, glideLength_);
     updateLengths (played ? glideLength_ : slowGlideLength_);
+    keep_.setTarget (keepOf (wear), rampLength_);
+    diffused_.setTarget (diffusedAt (wear), rampLength_);
     moving_ = true;
 }
 
@@ -284,7 +291,6 @@ void WornShape::updateCoefficients() noexcept
         case Mode::Diffuse:
         {
             diffuseHigh_ = FirstOrderCoefficients::lowPass (between (kDiffuseHighFromHz, kDiffuseHighToHz, wear), rate_);
-            keep_ = 1.0 - (1.0 - kDiffuseKeep) * fullness (wear);
             break;
         }
     }
@@ -313,6 +319,8 @@ void WornShape::advance (double push, double feedback, bool refresh) noexcept
         for (auto& length : lengths_)
             step (length);
         step (lag_);
+        step (keep_);
+        step (diffused_);
     }
     if (stale_ && refresh)
         updateCoefficients();
@@ -395,7 +403,7 @@ void WornShape::advanceSide (Side& side, double way) noexcept
             side.edgeAge = ago * edgeStep_;
         }
     }
-    else if (mode_ == Mode::Diffuse && keep_ < 1.0)
+    else if (mode_ == Mode::Diffuse)
     {
         for (std::size_t i = 0; i < side.taps.size(); ++i)
         {
@@ -551,19 +559,15 @@ double WornChannel::digital (double x, const WornShape& s, const WornShape::Side
 double WornChannel::diffuse (double x, const WornShape& s, const WornShape::Side& side) noexcept
 {
     x = saturate (x, s.push_);
-    if (s.keep_ < 1.0)
+    const double keep = s.keep_.value(), diffused = s.diffused_.value();
+    for (std::size_t i = 0; i < stages_.size(); ++i)
     {
-        for (std::size_t i = 0; i < stages_.size(); ++i)
-        {
-            const double late = stages_[i].read (side.taps[i]);
-            const double v = x - s.keep_ * late;
-            stages_[i].write (static_cast<float> (v));
-            x = s.keep_ * v + late;
-        }
+        const double late = stages_[i].read (side.taps[i]);
+        const double v = x - keep * late;
+        stages_[i].write (static_cast<float> (v));
+        const double y = keep * v + late;
+        x = diffused == 1.0 ? y : x + diffused * (y - x);
     }
-    else
-        for (auto& stage : stages_)
-            stage.write (static_cast<float> (x));
     return diffuseHigh_.process (x, s.diffuseHigh_);
 }
 

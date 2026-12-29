@@ -129,6 +129,8 @@ private:
     void startGrain (Side&, int which) noexcept;
     double wantedHalf() const noexcept;
     double pitchDelay() const noexcept;
+    bool sameGrains() const noexcept;
+    void comeBack() noexcept;
     void advancePitch (Side&) noexcept;
 
     double rate_ = 96000.0, inputDelay_ = 0.0;
@@ -148,6 +150,7 @@ private:
 
     std::array<Side, 2> sides_;
     LinearRamp<double> spread_; // 0: the right channel does what the left one does, 1: fully on its own
+    LinearRamp<double> rejoin_; // Pitch back from Wide, when its grains no longer fall together: 1, those of the left channel
     int spreadRamp_ = 1;
     bool apart_ = false;
     double shiftApart_ = 0.0; // turns between the two carriers of Shift

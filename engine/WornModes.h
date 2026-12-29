@@ -28,6 +28,7 @@ public:
     void reset() noexcept;
     void set (Mode, double wear, double wobble, double timeMs) noexcept;
     void setWide (bool) noexcept;
+    void updateCoefficients() noexcept; // at once, without waiting for `refresh`
     void advance (double push, double feedback, bool refresh) noexcept; // `refresh`: time to follow the settings that move
 
     // Diffuse returns its sound late by the sum of its stages, on average. The loop head reads that much earlier,
@@ -36,7 +37,6 @@ public:
 
 private:
     friend class WornChannel;
-    void updateCoefficients() noexcept;
     void shapeTape (double wear) noexcept;
     void updateLengths (int glide) noexcept; // 0: at once
 
@@ -115,7 +115,8 @@ private:
 
     // Diffuse
     FirstOrderCoefficients diffuseHigh_;
-    double keep_ = 1.0; // share of the sound that each stage lets through at once
+    LinearRamp<double> keep_; // share of the sound that each stage lets through at once
+    LinearRamp<double> diffused_; // 0 at Wear 0: the stages run unheard, so that their memory is ready when Wear comes back
     double turn_ = 0.0;
     LinearRamp<double> lag_;
     std::array<LinearRamp<double>, kDiffuserStages> lengths_;

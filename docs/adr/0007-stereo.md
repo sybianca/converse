@@ -13,7 +13,7 @@ Statut : acceptée le 29 décembre 2026 (CNVS-20), avec un seuil de R15 révisé
 | Width | Mid/side sur l’effet, après la protection à +6 dBFS | Ce que Width ajoute se courbe sous le plafond, dans la place que laisse le centre. Confine écrête chaque voie après Width, ce qui déplace la somme mono au-dessus de +3 dBFS |
 
 - **Sur une sortie mono**, Stereo et Width n’ont aucun effet : la somme mono de Ping-pong est de toute façon celle de Straight.
-- **Changement de réglage.** 50 ms pour le croisement et le décalage. Les mouvements de hauteur de Wide s’installent en une seconde, comme la profondeur de Wobble : plus vite, ils désaccorderaient l’écho. Saut mesuré sous la limite de R10. Avec Pitch, si Grain a changé pendant Wide, le retour à Straight peut sauter : CNVS-22.
+- **Changement de réglage.** 50 ms pour le croisement et le décalage. Les mouvements de hauteur de Wide s’installent en une seconde, comme la profondeur de Wobble : plus vite, ils désaccorderaient l’écho. Saut mesuré sous la limite de R10. Avec Pitch, si Grain a changé pendant Wide, le retour à Straight pouvait sauter : corrigé dans l’[ADR 0008](0008-transitions.md).
 
 ## Ping-pong est doublé en sortie
 

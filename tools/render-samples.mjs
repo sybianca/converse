@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Blind listening on sounds of your own.
 //     node tools/render-samples.mjs [set] [output directory]
-// Sets: "dialogue" (the latest), "stereo", "wild" and "digital". "wild" and "digital" compare with an older build, whose tools directory
-// goes in CONVERSE_BEFORE: commit 6b1854d for "wild", 5bbb8a4 for "digital".
+// Sets: "transitions" (the latest), "dialogue", "stereo", "wild" and "digital". "transitions", "wild" and "digital" compare with an
+// older build, whose tools directory goes in CONVERSE_BEFORE: commit b004b30 for "transitions", 6b1854d for "wild", 5bbb8a4 for "digital".
 // Reads samples/listening.json (never committed): [{ "file": "loop.wav", "kind": "drums", "bpm": 120 }, ...].
 // macOS only: afconvert reads any format.
 import { execFile } from 'node:child_process';
@@ -12,8 +12,8 @@ import { promisify } from 'node:util';
 
 const run = promisify(execFile);
 const kRate = 48000, kPeak = 0.7; // -3 dBFS
-const setName = process.argv[2] ?? 'dialogue';
-const out = resolve(process.argv[3] ?? join('build/renders', `${{ dialogue: 'cnvs-21', stereo: 'cnvs-20' }[setName] ?? 'cnvs-15'}-${setName}`));
+const setName = process.argv[2] ?? 'transitions';
+const out = resolve(process.argv[3] ?? join('build/renders', `${{ transitions: 'cnvs-22', dialogue: 'cnvs-21', stereo: 'cnvs-20' }[setName] ?? 'cnvs-15'}-${setName}`));
 const before = process.env.CONVERSE_BEFORE;
 
 // Channels of a 32-bit float WAV.
@@ -170,7 +170,33 @@ const dialogue = [
     question: 'Quel extrait donne le meilleur dialogue : l’écho s’efface pendant les notes, puis répond dans le silence ? Y en a-t-il un où il pompe entre les notes, ou revient trop tard ?',
 }));
 
+// CNVS-22. The same moves on both engines, on the beat. `every`: beats between two moves.
+const turns = (every, ...values) => (beat) => {
+    const steps = [];
+    for (let k = 0; (k + 1) * every * beat < kSeconds + 1; ++k) steps.push('--at', ((k + 1) * every * beat).toFixed(3), values[k % values.length]);
+    return steps;
+};
+const kMovePair = [['before', 'Avant : changement direct', { old: true }], ['after', 'Après : fondu', {}]];
+const kMoveQuestion = 'Entends-tu un clic, un trou ou une bosse quand le réglage change ? Dans lequel des deux ?';
+const transitions = [
+    { name: 'modes', kinds: ['synth'], title: '1. Synthé, les cinq modes à tour de rôle, un changement tous les deux temps', settings: ['mode=Clean', 'time_sync=1/8.'], moves: turns(2, 'mode=Tape', 'mode=Digital', 'mode=Diffuse', 'mode=Bucket', 'mode=Clean') },
+    { name: 'burst', kinds: ['bass'], title: '2. Basse, changements de mode en rafale, à la double croche', settings: ['mode=Clean', 'time_sync=1/8.'], moves: turns(0.25, 'mode=Tape', 'mode=Digital', 'mode=Diffuse', 'mode=Bucket', 'mode=Clean') },
+    { name: 'drive', kinds: ['vocal'], title: '3. Voix dans Tape, Drive de 0 à 100 % et retour, tous les quatre temps', settings: ['mode=Tape', 'time_sync=1/4', 'drive=0'], moves: turns(4, 'drive=100', 'drive=0'),
+        question: 'Quand Drive change, l’écho déjà lancé change-t-il de niveau d’un coup ? Lequel des deux suit ton geste de la façon la plus naturelle ?' },
+    { name: 'effects', kinds: ['chords', 'synth'], title: '4. Accords dans Clean, un effet de Motion après l’autre', settings: ['mode=Clean', 'time_sync=1/8.'], moves: turns(2, 'motion_type=Phaser', 'motion_type=Shift', 'motion_type=Filter', 'motion_type=Pitch', 'motion_type=Off'),
+        items: [['loop', 'Effets dans la boucle', { settings: ['motion_place=Loop'] }], ['post', 'Effets après la boucle', { settings: ['motion_place=Post'] }]],
+        question: 'Les passages d’un effet à l’autre s’enchaînent-ils sans accident ? Lequel gêne ?' },
+    { name: 'stereo', kinds: ['drums'], title: '5. Batterie dans Tape, la stéréo change tous les quatre temps', settings: ['mode=Tape', 'time_sync=1/8.'],
+        items: [['turns', 'Straight, Wide, Ping-pong', {}], ['width', 'Ping-pong, Width de 0 à 200 %', { settings: ['stereo=Ping-pong'], moves: turns(4, 'width=0', 'width=200', 'width=100') }]],
+        moves: turns(4, 'stereo=Wide', 'stereo=Ping-pong', 'stereo=Straight'), question: 'Le passage d’un réglage à l’autre est-il propre ? Ping-pong reste-t-il équilibré entre les deux côtés ?' },
+].map((scene) => ({ question: kMoveQuestion, items: kMovePair, ...scene, matched: true, points: kSteady }));
+
 const sets = {
+    transitions: {
+        title: 'Converse · CNVS-22, les réglages qui changent en jouant',
+        intro: 'Cinq groupes de deux extraits, chacun au tempo de son propre son. Dans les groupes 1 à 3, les deux extraits font exactement les mêmes gestes : l’un avec l’ancien moteur, l’autre avec le nouveau. Les groupes 4 et 5 ne comparent pas deux versions : ils demandent si les passages sont propres.',
+        scenes: transitions,
+    },
     dialogue: {
         title: 'Converse · CNVS-21, le dialogue avec l’écho',
         intro: 'Quatre groupes, du plus rapide au plus lent, trois extraits chacun. Une phrase découpée dans tes sons joue quatre notes, puis se tait pendant une mesure. La référence est le même rendu SANS ducking : commence par elle. Le direct a le même niveau partout ; seul l’écho change, donc ces extraits ne sont volontairement pas égalisés.',
@@ -222,8 +248,8 @@ const groups = await Promise.all(set.scenes.map((scene) => ({ items: kPair, ...s
         const file = (what) => `${s.name}-${what}.wav`, raw = (what) => join(out, 'raw', file(what));
         writeWav(raw('dry'), source);
         const tail = Math.max(0, kTail + kSeconds - source[0].length / kRate), all = s.reference ? [s.reference, ...s.items] : s.items;
-        await Promise.all(all.map(([what, , { old, most = 125, settings = [] }]) => run(join(resolve(old ? before : 'build/release/tools'), 'converse-render'),
-            [raw('dry'), raw(what), 'mix=45', ...s.settings, ...settings, 'feedback=70', '--tempo', String(bpm), '--tail', tail.toFixed(3), ...played(s.points ?? kPlayed, most)])));
+        await Promise.all(all.map(([what, , { old, most = 125, settings = [], moves = s.moves }]) => run(join(resolve(old ? before : 'build/release/tools'), 'converse-render'),
+            [raw('dry'), raw(what), 'mix=45', ...s.settings, ...settings, 'feedback=70', '--tempo', String(bpm), '--tail', tail.toFixed(3), ...played(s.points ?? kPlayed, most), ...(moves?.(60 / bpm) ?? [])])));
         const names = ['dry', ...all.map(([what]) => what)];
         if (s.matched) {
             await run('build/release/tools/converse-match', ['--target', '-20', '--ceiling', '-1', ...names.flatMap((what) => [raw(what), join(out, file(what))])]);

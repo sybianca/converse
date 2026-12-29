@@ -77,6 +77,7 @@ void MotionShape::reset() noexcept
     wasUsed_ = false;
     spread_.reset (spread_.target());
     apart_ = spread_.value() > 0.0;
+    rejoin_.reset (0.0);
     shiftApart_ = 0.0;
     resetGrains (sides_[0], 0.0);
     resetGrains (sides_[1], apart_ ? 0.5 : 0.0);
@@ -110,6 +111,27 @@ void MotionShape::setWide (bool wide) noexcept
     sides_[1].skips = ! sides_[1].skips; // twice: back where it was
     shiftApart_ -= std::round (shiftApart_); // whole turns make no difference, and would take time to undo
     spread_.setTarget (target, spreadRamp_);
+}
+
+bool MotionShape::sameGrains() const noexcept
+{
+    const auto &a = sides_[0], &b = sides_[1];
+    const auto same = [] (const Grain& x, const Grain& y) { return x.delay == y.delay && x.slope == y.slope; };
+    return a.half == b.half && a.nextHalf == b.nextHalf && a.step == b.step && a.rising == b.rising && same (a.grains[0], b.grains[0]) && same (a.grains[1], b.grains[1]);
+}
+
+// The end of Wide. If Grain moved meanwhile, the grains of both channels do not meet by themselves: a crossfade joins them.
+void MotionShape::comeBack() noexcept
+{
+    const bool back = spread_.value() == 0.0 && spread_.target() == 0.0;
+    if (back && (! uses (MotionEffect::Pitch) || rejoin_.value() == 1.0 || (rejoin_.value() == 0.0 && sameGrains())))
+    {
+        apart_ = false;
+        rejoin_.reset (0.0);
+        return;
+    }
+    rejoin_.setTarget (back ? 1.0 : 0.0, fade_);
+    rejoin_.next();
 }
 
 void MotionShape::set (const MotionSettings& s) noexcept
@@ -296,7 +318,7 @@ void MotionShape::advance (double feedback, bool refresh, int refreshPeriod) noe
     if (apart_)
     {
         spread_.next();
-        apart_ = spread_.value() > 0.0 || spread_.target() > 0.0;
+        comeBack();
     }
     const bool used = ! (idle (MotionPlace::Loop) && idle (MotionPlace::Post));
     if (used)
@@ -450,7 +472,14 @@ double MotionChannel::pitch (double x, const MotionShape& s, const MotionShape::
     memory_.write (static_cast<float> (pitchTop_.process (x, s.top_)));
     const auto rising = static_cast<std::size_t> (side.rising);
     const double a = memory_.read (side.grainHeads[rising]), b = memory_.read (side.grainHeads[1 - rising]);
-    const double moved = b + side.risingWeight * (a - b);
+    double moved = b + side.risingWeight * (a - b);
+    if (const double joined = s.rejoin_.value(); joined > 0.0 && &side == &s.sides_[1])
+    {
+        const auto& left = s.sides_[0];
+        const auto up = static_cast<std::size_t> (left.rising);
+        const double c = memory_.read (left.grainHeads[up]), d = memory_.read (left.grainHeads[1 - up]);
+        moved += joined * (d + left.risingWeight * (c - d) - moved);
+    }
     if (place == MotionPlace::Post)
         return moved;
     const double high = floorHigh_.process (moved, s.floorHigh_);
