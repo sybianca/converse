@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <numbers>
 
 #include "Clocked.h"
@@ -119,6 +120,27 @@ public:
         past_[static_cast<std::size_t> (write_)] = compute();
         write_ = write_ + 1 == static_cast<int> (past_.size()) ? 0 : write_ + 1;
     }
+
+    // As many steps of advance(), once settled: the clocks jump, and the last positions are computed again.
+    void skip (std::int64_t steps) noexcept
+    {
+        if (const auto far = steps - static_cast<std::int64_t> (past_.size()); far > 0)
+        {
+            const double seconds = static_cast<double> (far) / rate_;
+            phase_ += kDriftHz * seconds;
+            phase_ -= std::floor (phase_);
+            bucketPhase_ += kBucketHz * seconds;
+            bucketPhase_ -= std::floor (bucketPhase_);
+            for (auto* clock : { &wow_, &flutter_, &jitter_ })
+                clock->skip (hzOf (*clock) * seconds);
+            steps -= far;
+        }
+        for (; steps > 0; --steps)
+            advance();
+    }
+
+    // No move of Time or change of mode on its way. Wobble does not count: it never ends.
+    bool settled() const noexcept { return fadeLeft_ == 0 && to_ == wanted_ && toMode_ == wantedMode_; }
 
     const Position& now() const noexcept { return behind (1); }
     const Position& late() const noexcept { return behind (1 + lag_); }

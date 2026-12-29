@@ -3,6 +3,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 
 #include "Ducker.h"
 #include "EchoLoop.h"
@@ -49,6 +50,11 @@ public:
     // How far ducking lowered the sound at its deepest since the last call, in dB. Audio thread only.
     float takeDuckReductionDb() noexcept { return ducker_.takeDeepestDb(); }
 
+    // The echo is skipped once it has died away for longer than anything it remembers, with nothing on the move, and wakes
+    // on the very sample that brings a sound, with every movement where it would have been (docs/adr/0011). On by default: off, it gives the reference to measure against.
+    bool asleep() const noexcept { return asleep_; }
+    void setSleepEnabled (bool enabled) noexcept { sleepEnabled_ = enabled; }
+
     // The dry sound is never delayed, and the cost of the conversions is taken out of the echo's own delay.
     static constexpr int latencySamples() noexcept { return 0; }
 
@@ -62,6 +68,8 @@ private:
     void settle() noexcept;
     Stereo stereo (int numOut) const noexcept;
     void aimEffectDc (Stereo) noexcept;
+    void watch (float loudest) noexcept;
+    void wake() noexcept;
 
     std::array<double, params::kCount> values_ {};
     double sampleRate_ = 48000.0;
@@ -69,6 +77,10 @@ private:
     int rampLength_ = 1;
     bool changed_ = true; // some setting, since the targets were last computed
     bool fresh_ = true;   // no sound since reset()
+    bool sleepEnabled_ = true, asleep_ = false;
+    int quiet_ = 0, quietNeeded_ = 1; // samples
+    std::int64_t slept_ = 0;          // samples
+    float silence_ = 0.0f;            // at this level or under, a sample counts as quiet
     EchoLoop loop_;
     LateGain lateMakeup_;
     std::array<double, 2> effectDcHz_ {};

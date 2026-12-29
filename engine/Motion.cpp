@@ -259,6 +259,39 @@ void MotionShape::advancePitch (Side& s) noexcept
     s.step += 1.0;
 }
 
+void MotionShape::skipPitch (Side& s, std::int64_t steps) noexcept
+{
+    const double place = s.step + static_cast<double> (steps), halves = std::floor (place / s.half);
+    s.step = std::max (0.0, place - halves * s.half);
+    if (std::fmod (halves, 2.0) != 0.0)
+        s.rising = 1 - s.rising;
+    startGrain (s, 0);
+    startGrain (s, 1);
+    auto& older = s.grains[static_cast<std::size_t> (1 - s.rising)];
+    older.delay += older.slope * s.half;
+}
+
+void MotionShape::skip (std::int64_t steps) noexcept
+{
+    const double turn = settings_.rateHz / rate_, count = static_cast<double> (steps);
+    if (uses (MotionEffect::Shift))
+    {
+        // The sum of the sines that advance() would have added up one by one.
+        const double sweep = std::sin (0.5 * kTurn * count * turn) / std::sin (0.5 * kTurn * turn) * std::sin (kTurn * (phase_ + 0.5 * (count + 1.0) * turn));
+        const double hz = shiftHz_.value(), swung = hz * shiftDepth_.value() * sweep / rate_;
+        shiftPhase_ += hz * count / rate_ + swung;
+        shiftPhase_ -= std::floor (shiftPhase_);
+        if (apart_)
+            shiftApart_ -= 2.0 * swung;
+    }
+    phase_ += count * turn;
+    phase_ -= std::floor (phase_);
+    if (uses (MotionEffect::Pitch))
+        for (std::size_t i = 0; i < (apart_ ? 2u : 1u); ++i)
+            skipPitch (sides_[i], steps);
+    wasUsed_ = false; // the filters go straight to where the sweep is
+}
+
 void MotionShape::aimSweep (Side& s, double swing, bool jump, int samples) noexcept
 {
     const double phaserHz = kPhaserHz * std::exp2 (kPhaserOctaves * phaserDepth_.value() * swing);

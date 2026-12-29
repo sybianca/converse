@@ -31,6 +31,11 @@ public:
     void updateCoefficients() noexcept; // at once, without waiting for `refresh`
     void advance (double push, double feedback, bool refresh) noexcept; // `refresh`: time to follow the settings that move
 
+    // As many steps of advance(), once settled, but for the sampling clock of Digital: where it stands is not a rhythm, and
+    // its jitter would have to be played again draw by draw.
+    void skip (std::int64_t steps) noexcept;
+    bool settled() const noexcept { return ! moving_ && ! spread_.moving(); }
+
     // Diffuse returns its sound late by the sum of its stages, on average. The loop head reads that much earlier,
     // so that the lag of the first repeat never adds up and the beat holds.
     double lag() const noexcept { return lag_.value(); } // internal samples

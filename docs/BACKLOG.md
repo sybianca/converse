@@ -77,7 +77,9 @@ Moteur sans JUCE et rendu hors ligne. Aucun travail d’interface avant la fin d
   - Tout passe, mesures dans l’[ADR 0010](adr/0010-robustesse.md). Un défaut corrigé : Digital prenait une garde, donc un verrou possible, à son premier passage.
   - R25 est désormais surveillé dans tous les programmes de test.
   - R22 précisé dans SPEC avec l’accord de l’utilisateur : à Wobble 0, contre un moteur dont l’ancien écho s’est éteint. 0,08 LU au plus pour 0,5.
-- [ ] **CNVS-25 Charge et veille.** *Fin : R24, pire bloc pendant une rafale de modes publié à part.*
+- [x] **CNVS-25 Charge et veille.** *Fin : R24, pire bloc pendant une rafale de modes publié à part.*
+  - R24 : 4,56 % au pire à 192 kHz, quatre changements de mode par seconde compris. Au repos : 0,14 %, contre 3 à 4 % avant.
+  - Pire bloc en rafale de modes : 7,6 % de sa durée (192 kHz, blocs de 32). Détails dans l’[ADR 0011](adr/0011-charge-et-veille.md).
 
 ## J3. Plugin
 

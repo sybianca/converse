@@ -178,7 +178,7 @@ La maquette contient un portage JavaScript de ce détecteur. Comparé à la clas
 - **CLAP dans Reaper.** Le bypass du plugin et celui de l’hôte se confondent si le premier est déclaré comme bypass. `getBypassParameter()` renvoie donc `nullptr` en CLAP seulement, comme dans l’ADR 0005 de Convect.
 - **Premier bloc.** Tant qu’aucun son n’est entré, un réglage ou un tempo s’applique d’un coup ([ADR 0009](adr/0009-tempo.md)).
 - **Remise à zéro par l’hôte.** Contort sautait de 12 dB parce qu’une correction de niveau repartait de zéro. Converse n’a aucune correction de niveau qui s’apprend : les compensations sont des fonctions fixes des réglages. Les suiveurs d’enveloppe du souffle et des compandeurs se remettent à zéro en même temps que la ligne qu’ils suivent.
-- **Veille.** Reprise de l’ADR 0018 de Confine : l’effet est sauté quand l’entrée, la ligne et la sortie sont restées sous −140 dBFS plus longtemps que la mémoire. Le détecteur continue.
+- **Veille.** Adaptée de l’ADR 0018 de Confine : l’effet est sauté quand l’entrée, la ligne et la sortie sont restées sous −140 dBFS plus longtemps que la mémoire. Décidée à l’échantillon près ; au réveil, tout ce qui bouge est où il aurait été ([ADR 0011](adr/0011-charge-et-veille.md)). Le détecteur continue.
 - **Traîne annoncée.** Infinie si l’estimation du gain de boucle atteint 1, sinon passages × Time.
 
 ## Temps réel

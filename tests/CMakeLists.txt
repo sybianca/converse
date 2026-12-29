@@ -43,6 +43,7 @@ converse_add_tests(converse_stereo_tests SOURCES engine/StereoTests.cpp LIBS con
 converse_add_tests(converse_transition_tests SOURCES engine/TransitionTests.cpp LIBS converse_render_core converse_sources converse_loudness)
 converse_add_tests(converse_sync_tests SOURCES engine/SyncTests.cpp LIBS converse_engine)
 converse_add_tests(converse_duck_tests SOURCES engine/DuckTests.cpp LIBS converse_render_core converse_sources)
+converse_add_tests(converse_sleep_tests SOURCES engine/SleepTests.cpp LIBS converse_engine converse_sources)
 converse_add_tests(converse_robust_tests SOURCES engine/RobustTests.cpp LIBS converse_render_core converse_sources converse_loudness)
 
 if(CMAKE_NM AND NOT MSVC)

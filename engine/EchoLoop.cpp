@@ -251,6 +251,15 @@ void EchoLoop::advanceControls() noexcept
     ++tick_;
 }
 
+void EchoLoop::skip (std::int64_t hostSamples) noexcept
+{
+    const auto steps = hostSamples * factor_;
+    path_.skip (steps);
+    worn_[chain_].skip (steps);
+    motion_.skip (steps);
+    tick_ += static_cast<std::uint32_t> (steps);
+}
+
 EchoLoop::Heads EchoLoop::aim (const HeadPath::Position& p, double lag, double most, double taken) noexcept
 {
     const auto place = [&] (double delay) { return ReadPoint::at (std::max<double> (DelayLine::kMargin, delay - std::min (lag, most * delay) - taken)); };
@@ -339,12 +348,17 @@ void EchoLoop::pass (std::array<double, kChannels>& x, int channels) noexcept
         x[0] = left.loopMotion.process (x[0], motion_, MotionPlace::Loop);
 
     for (std::size_t c = 0; c < count; ++c)
-        channels_[c].line.write (bound (channels_[c], x[c]));
+    {
+        const float written = bound (channels_[c], x[c]);
+        loudest_ = std::max (loudest_, std::abs (written));
+        channels_[c].line.write (written);
+    }
 }
 
 void EchoLoop::process (const float* in, float* out, int channels) noexcept
 {
     std::array<std::array<float, 2>, kChannels> inner {};
+    loudest_ = 0.0f;
     for (int ch = 0; ch < channels; ++ch)
         channels_[static_cast<std::size_t> (ch)].converter.up (in[ch], inner[static_cast<std::size_t> (ch)].data());
 

@@ -61,6 +61,12 @@ public:
     // One host sample per channel, in and out. The input must be finite. With one channel, Stereo has no effect.
     void process (const float* in, float* out, int channels) noexcept;
 
+    // The loudest value that the last process() wrote in the lines, and whether every move is over: for the sleep of the engine.
+    float loudest() const noexcept { return loudest_; }
+    bool settled() const noexcept { return turnLeft_ == 0 && ! moving_ && path_.settled() && worn_[chain_].settled() && motion_.settled(); }
+    // Time passes without a sound, only while settled: everything that moves goes to where it would be.
+    void skip (std::int64_t hostSamples) noexcept;
+
 private:
     // A cutoff that can be off: the filter then leaves the signal path through a short fade.
     struct Cutoff
@@ -120,6 +126,7 @@ private:
     double headStart_ = 0.0; // D, in internal samples
     int rampLength_ = 1;
     std::uint32_t tick_ = 0;
+    float loudest_ = 0.0f;
     bool stale_ = true, moving_ = true; // coefficients to compute again; some ramp on its way
 
     LinearRamp<double> feedback_, drive_;

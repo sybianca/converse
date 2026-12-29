@@ -3,6 +3,7 @@
 // hiss, the same flutter and the same losses come out at every sample rate and at every render.
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 
 namespace converse
@@ -63,6 +64,15 @@ public:
             c_ = d_;
             d_ = draw (stream_, index_ + 2);
         }
+    }
+
+    // Many steps at once.
+    void skip (double turns) noexcept
+    {
+        const double place = phase_ + turns, whole = std::floor (place);
+        index_ += static_cast<std::int64_t> (whole);
+        phase_ = place - whole;
+        load();
     }
 
     double phase() const noexcept { return phase_; }

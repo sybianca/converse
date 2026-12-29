@@ -68,6 +68,10 @@ public:
     void setWide (bool) noexcept;
     void advance (double feedback, bool refresh, int refreshPeriod) noexcept;
 
+    // As many steps of advance(), once settled: a synced movement stays on its beat.
+    void skip (std::int64_t steps) noexcept;
+    bool settled() const noexcept { return ! moving_ && ! spread_.moving() && ! rejoin_.moving(); }
+
     bool running (MotionPlace, MotionEffect) const noexcept; // heard, or getting ready to be
     bool idle (MotionPlace p) const noexcept { return idle_[static_cast<std::size_t> (p)]; }
     double amount (MotionPlace, MotionEffect) const noexcept;
@@ -132,6 +136,7 @@ private:
     bool sameGrains() const noexcept;
     void comeBack() noexcept;
     void advancePitch (Side&) noexcept;
+    void skipPitch (Side&, std::int64_t steps) noexcept;
 
     double rate_ = 96000.0, inputDelay_ = 0.0;
     int ramp_ = 1, fade_ = 1, offsetRamp_ = 1;

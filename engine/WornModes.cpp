@@ -370,6 +370,19 @@ void WornShape::advance (double push, double feedback, bool refresh) noexcept
     advanceSide (right, 1.0 - 2.0 * spread);
 }
 
+void WornShape::skip (std::int64_t steps) noexcept
+{
+    const double seconds = static_cast<double> (steps) / rate_;
+    bucketHiss_.skip (kBucketHissHz * seconds);
+    tapeHiss_.skip (kTapeHissHz * seconds);
+    jitter_.skip (kJitterHz * seconds);
+    losses_.skip (kTapeLossSlotHz * seconds);
+    turn_ += kDiffuseSwingHz * seconds;
+    turn_ -= std::floor (turn_);
+    if (apart_)
+        splitClocks();
+}
+
 double WornShape::lossOf (const Clocked& losses, std::uint32_t streams) const noexcept
 {
     const double wear = wear_.value();

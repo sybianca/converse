@@ -15,6 +15,9 @@ constexpr double kEffectDcCornerHz = 5.0;
 // Same corner as in the loop, the two tails would add up. Ping-pong is twice as loud on its side, and the right channel of
 // Wide comes later: there the tail has to fall sooner to be gone in time (R04).
 constexpr double kStereoDcCornerHz = 10.0;
+// Sleep. The longest memory is Time at its most, then the grains of Pitch, the diffusers and the delay of Wide: 2.5 s in all.
+constexpr float kSilence = 1.0e-7f; // -140 dBFS
+constexpr double kQuietSeconds = 3.0;
 constexpr float kLoopInputLimit = 64.0f; // +36 dBFS: keeps a wild input from overflowing the loop
 
 // Just under the ceiling of the guard: Mix rounds after it, and a side alone in Ping-pong does reach it.
@@ -51,9 +54,11 @@ Engine::Engine() noexcept
 
 void Engine::prepare (double sampleRate, int /*maxBlockSize*/)
 {
+    asleep_ = false;
     sampleRate_ = sampleRate;
     changed_ = true; // ramps and delays count in samples
     rampLength_ = std::max (1, static_cast<int> (std::lround (kRampMs * sampleRate / 1000.0)));
+    quietNeeded_ = static_cast<int> (std::lround (kQuietSeconds * sampleRate));
     loop_.prepare (sampleRate, timeInfo().max);
     lateMakeup_.prepare (static_cast<int> (std::ceil ((timeInfo().max + HeadPath::kLongestSwingMs) * sampleRate / 1000.0)));
     for (auto& dc : effectDc_)
@@ -64,12 +69,34 @@ void Engine::prepare (double sampleRate, int /*maxBlockSize*/)
 
 void Engine::reset() noexcept
 {
+    asleep_ = false;
+    quiet_ = 0;
     updateTargets();
     loop_.reset();
     for (auto& dc : effectDc_)
         dc.reset();
     settle();
     fresh_ = true;
+}
+
+void Engine::wake() noexcept
+{
+    if (asleep_)
+        loop_.skip (slept_);
+    asleep_ = false;
+    quiet_ = 0;
+    slept_ = 0;
+}
+
+// Once per sample while awake. `loudest`: of the input, of what the lines took and of the effect.
+void Engine::watch (float loudest) noexcept
+{
+    quiet_ = loudest <= silence_ ? quiet_ + 1 : 0;
+    if (quiet_ >= quietNeeded_)
+    {
+        quiet_ = quietNeeded_;
+        asleep_ = sleepEnabled_ && loop_.settled();
+    }
 }
 
 // Every setting at its value, without a move.
@@ -125,6 +152,7 @@ void Engine::updateTargets() noexcept
     if (! changed_)
         return;
     changed_ = false;
+    wake();
     using params::Id;
     const auto share = [this] (Id id) { return parameter (id) / 100.0; };
 
@@ -157,6 +185,8 @@ void Engine::updateTargets() noexcept
     motion.grainMs = parameter (Id::PitchGrain);
     motion.timeMs = loop.timeMs;
     loop_.set (loop);
+    // Above 100 % the faintest rest comes back by itself: only an exact silence may sleep.
+    silence_ = loop.feedback > 1.0 ? 0.0f : kSilence;
     drive_.setTarget (loop.drive, rampLength_);
     makeup_ = static_cast<float> (driveMakeup (loop.drive));
 
@@ -228,20 +258,30 @@ void Engine::process (const float* const* in, int numIn, float* const* out, int 
         if (sidechained)
             key = { sideLeft != nullptr ? finite (sideLeft[i]) : 0.0f, sideRight != nullptr ? finite (sideRight[i]) : 0.0f };
         const auto duck = ducker_.next (key[0], key[1]);
-        loop_.process (fed.data(), effect.data(), numOut);
-        const auto [from, to, fade] = loop_.heard();
-        float makeup = lateMakeup_.read (to);
-        if (fade < 1.0)
-            makeup += static_cast<float> (1.0 - fade) * (lateMakeup_.read (from) - makeup);
-        for (int ch = 0; ch < numOut; ++ch)
+        const float loudestIn = std::max (std::abs (fed[0]), std::abs (fed[1]));
+        // Decided on each sample, not on each block, so that the block size changes nothing.
+        if (asleep_ && loudestIn > silence_)
+            wake();
+        if (asleep_)
+            ++slept_;
+        else
         {
-            const auto c = static_cast<std::size_t> (ch);
-            effect[c] = softClip (effectDc_[c].process (effect[c] * makeup), kGuardKnee, kGuardCeiling);
+            loop_.process (fed.data(), effect.data(), numOut);
+            const auto [from, to, fade] = loop_.heard();
+            float makeup = lateMakeup_.read (to);
+            if (fade < 1.0)
+                makeup += static_cast<float> (1.0 - fade) * (lateMakeup_.read (from) - makeup);
+            for (int ch = 0; ch < numOut; ++ch)
+            {
+                const auto c = static_cast<std::size_t> (ch);
+                effect[c] = softClip (effectDc_[c].process (effect[c] * makeup), kGuardKnee, kGuardCeiling);
+            }
+            watch (std::max ({ loudestIn, loop_.loudest(), std::abs (effect[0]), std::abs (effect[1]) }));
+            if (numOut == 2)
+                applyWidth (effect[0], effect[1], width);
+            if (stereoNow == Stereo::PingPong)
+                effect = { bounded (effect[0]), bounded (effect[1]) };
         }
-        if (numOut == 2)
-            applyWidth (effect[0], effect[1], width);
-        if (stereoNow == Stereo::PingPong)
-            effect = { bounded (effect[0]), bounded (effect[1]) };
         for (int ch = 0; ch < numOut; ++ch)
         {
             const auto c = static_cast<std::size_t> (ch);
