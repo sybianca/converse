@@ -49,11 +49,20 @@ Moteur sans JUCE et rendu hors ligne. Aucun travail d’interface avant la fin d
   - **Seuil de R15 en Wide révisé avec l’accord de l’utilisateur, le 29 décembre 2026** : 3,5 LU de perte au plus en moyenne et 6 au pire (mesuré : 3,29 et 5,81), au lieu de 3 au plus, tenu à aucun décalage de 1 à 30 ms.
   - Écoute au casque : de 6 à 25 ms, « impossible à distinguer », « tous très larges ». **11 ms gardé.** En mono, le recul de l’écho n’est pas gênant.
   - Sans retour d’écoute : Ping-pong, Width et Motion en Wide. À réécouter avec les transitions (CNVS-22).
-- [ ] **CNVS-21 Ducking.** Reprise de `Ducker.h`. *Fin : R16 à R19. Écoute du dialogue en Input sur phrases à 120, 90, 60 et 40 BPM, Release de 150 à 3 000 ms.*
+- [x] **CNVS-21 Ducking.** Reprise de `Ducker.h`. *Fin : R16 à R19. Écoute du dialogue en Input sur phrases à 120, 90, 60 et 40 BPM, Release de 150 à 3 000 ms.*
   - `Ducker.h` repris de Confine, espace de noms excepté. La référence des tests est la copie à l’octet près du commit `1b2580a`, dans `tests/engine/confine/`.
   - R16 à R19 tenus. À 0 %, 605 rendus identiques à l’octet près à ceux d’avant, dans les trois réglages de Stereo.
   - Charge à 192 kHz : 0,1 à 0,2 point de plus, 4,9 % au pire pour 5 % permis. **Presque plus de marge pour les transitions** (CNVS-22) : à alléger.
-  - **Reste ouvert : écoute du dialogue** (`tools/render-samples.mjs dialogue`), sur des phrases découpées dans les sons de l’utilisateur.
+  - Écoute à l’aveugle du 29 décembre 2026 (`tools/render-samples.mjs dialogue`), sur des phrases découpées dans les sons de l’utilisateur : « le dialogue marche globalement ». Notes sur 5 :
+
+    | Release | 120 BPM | 90 | 60 | 40 |
+    | --- | --- | --- | --- | --- |
+    | 150 ms, défaut | 3 | 3 | 4 | 4 |
+    | 1 000 ms | 3 | 5 | 4 | 5 |
+    | 3 000 ms | 5 | 5 | 5 | 5 |
+
+  - La course prolongée à 3 000 ms se justifie donc, même à 120 BPM. Le défaut de 150 ms, décidé, n’a pas changé.
+  - Réserve de l’utilisateur : les phrases ne suivaient pas le tempo d’origine des sons, ce qui a compliqué l’écoute. **Prochaines écoutes au tempo de chaque son**, ou à sa moitié. Side-chain mesuré, pas écouté.
 - [ ] **CNVS-22 Transitions.** Modes, Motion, Loop et Post, Stereo. *Fin : R08 sur tous les réglages, R10.*
 - [ ] **CNVS-23 Tempo.** *Fin : règles de SPEC à 40, 120, 400 BPM, sans tempo, tempo perdu en lecture.*
 - [ ] **CNVS-24 Robustesse.** *Fin : R20 à R22, R25, de 44,1 à 192 kHz et de 1 à 2 048 échantillons. Valeurs non finies, dénormaux, réglages aléatoires pendant 10 min.*
