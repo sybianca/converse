@@ -4,6 +4,7 @@
 
 #include <array>
 
+#include "Ducker.h"
 #include "EchoLoop.h"
 #include "ParamTable.h"
 #include "Ramp.h"
@@ -39,12 +40,22 @@ public:
 
     // Channel pointers may alias (in-place). numIn and numOut are 1 or 2; a mono input feeds both outputs.
     // With a single output, Stereo and Width have no effect.
-    void process (const float* const* in, int numIn, float* const* out, int numOut, int numSamples) noexcept;
+    // `side` is what drives the ducking when its source is Sidechain: 0, 1 or 2 channels, and nothing counts as silence.
+    void process (const float* const* in, int numIn, float* const* out, int numOut, int numSamples,
+                  const float* const* side = nullptr, int numSide = 0) noexcept;
+
+    // How far ducking lowered the sound at its deepest since the last call, in dB. Audio thread only.
+    float takeDuckReductionDb() noexcept { return ducker_.takeDeepestDb(); }
 
     // The dry sound is never delayed, and the cost of the conversions is taken out of the echo's own delay.
     static constexpr int latencySamples() noexcept { return 0; }
 
 private:
+    struct DuckTargets
+    {
+        double effect, dry, thresholdDb, releaseMs;
+    };
+    DuckTargets duckTargets() const noexcept;
     void updateTargets() noexcept;
     Stereo stereo (int numOut) const noexcept;
     void aimEffectDc (Stereo) noexcept;
@@ -59,6 +70,7 @@ private:
     Ramp inputGate_; // input of the loop, closed by Bypass
     Ramp makeup_;    // level that Drive takes in the loop, given back here
     Ramp width_;     // of the effect: 0, mono; 1, as the loop gives it
+    Ducker ducker_;  // on the effect and on the dry sound, out of the loop
     Ramp wet_;       // Mix, forced to 0 by Bypass
     Ramp output_;    // Output, forced to unity by Bypass
 };

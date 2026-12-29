@@ -69,6 +69,11 @@ test('the page is self-contained and offline', () => {
     assert.ok(page.includes('n’affirme rien sur le son'));
 });
 
+test('the page only claims matched levels when they are', () => {
+    assert.ok(!buildPage({ ...manifest, matched: false }).includes('égalisés en LUFS'));
+    assert.ok(buildPage({ ...manifest, matched: true }).includes('égalisés en LUFS'));
+});
+
 test('validation errors are readable', () => {
     assert.deepEqual(validateManifest(manifest, dir), []);
     assert.match(validateManifest([], dir)[0], /expected a JSON object/);

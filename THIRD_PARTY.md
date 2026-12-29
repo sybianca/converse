@@ -8,7 +8,8 @@ Every dependency, fonts included, is listed here with its version and licence.
 | --- | --- | --- | --- |
 | [IBM Plex Sans](https://github.com/IBM/plex) | Fontsource 5.3.1, copied from Confine | OFL-1.1, Copyright IBM Corp., Reserved Font Name "Plex" | `docs/ui/mockup.html` |
 | Confine: palette, knob geometry, `engine/Ducker.h` and `engine/Tempo.h` ported to JavaScript | commit `1b2580a` | AGPL-3.0-only | `docs/ui/mockup.html` |
-| Confine: `engine/ParamTable.h`, `engine/ParamTable.cpp`, `engine/Ramp.h`, `engine/Ceiling.h`, `engine/Tempo.h` | commit `1b2580a5e68bd11ea6a0515828615da3e3a07352` | AGPL-3.0-only | Same paths here, adapted |
+| Confine: `engine/ParamTable.h`, `engine/ParamTable.cpp`, `engine/Ramp.h`, `engine/Ceiling.h`, `engine/Tempo.h`, `engine/Ducker.h` | commit `1b2580a5e68bd11ea6a0515828615da3e3a07352` | AGPL-3.0-only | Same paths here, adapted |
+| Confine: `engine/Ducker.h`, `engine/Ramp.h`, to the byte | commit `1b2580a5e68bd11ea6a0515828615da3e3a07352` | AGPL-3.0-only | `tests/engine/confine/`, reference for the tests only |
 | Confine: `tests/check_spdx.cmake`, `tests/check_third_party.cmake` | commit `1b2580a5e68bd11ea6a0515828615da3e3a07352` | AGPL-3.0-only | Same paths here, adapted |
 | Convect: `engine/Oversampler.h`, itself from Contort | commit `2ede4f044f3429c1d7c0bc0e675131d0fbcabd06` | AGPL-3.0-only | `engine/Converter.h`, adapted |
 

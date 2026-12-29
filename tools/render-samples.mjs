@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Blind listening on sounds of your own.
 //     node tools/render-samples.mjs [set] [output directory]
-// Sets: "stereo" (the latest), "wild" and "digital". The last two compare with an older build, whose tools directory
+// Sets: "dialogue" (the latest), "stereo", "wild" and "digital". "wild" and "digital" compare with an older build, whose tools directory
 // goes in CONVERSE_BEFORE: commit 6b1854d for "wild", 5bbb8a4 for "digital".
 // Reads samples/listening.json (never committed): [{ "file": "loop.wav", "kind": "drums", "bpm": 120 }, ...].
 // macOS only: afconvert reads any format.
@@ -12,8 +12,8 @@ import { promisify } from 'node:util';
 
 const run = promisify(execFile);
 const kRate = 48000, kPeak = 0.7; // -3 dBFS
-const setName = process.argv[2] ?? 'stereo';
-const out = resolve(process.argv[3] ?? join('build/renders', `${setName === 'stereo' ? 'cnvs-20' : 'cnvs-15'}-${setName}`));
+const setName = process.argv[2] ?? 'dialogue';
+const out = resolve(process.argv[3] ?? join('build/renders', `${{ dialogue: 'cnvs-21', stereo: 'cnvs-20' }[setName] ?? 'cnvs-15'}-${setName}`));
 const before = process.env.CONVERSE_BEFORE;
 
 // Channels of a 32-bit float WAV.
@@ -72,6 +72,30 @@ function lay(sample, seconds, bpm = sample.bpm) {
         const at = (n % period) * speed, i = Math.floor(at), a = c[i] ?? 0, b = c[i + 1] ?? 0;
         return level * (a + (at - i) * (b - a));
     }));
+}
+
+// A phrase at any tempo, at the pitch of the sample: four eighths cut from it, all as loud, each followed by an eighth of silence,
+// then four empty beats for the echo to answer.
+const kPhraseSeconds = 12, kCutFade = 0.005 * kRate, kHeard = 0.2; // a cut starts where the sound passes a fifth of its peak
+function phrase(sample, bpm) {
+    const beat = 60 * kRate / bpm, note = Math.round(beat / 2), cycle = Math.round(8 * beat);
+    const [left, right] = sample.channels, peak = peakOf(sample.channels), length = left.length, gains = [];
+    const starts = [];
+    for (let n = 0; n < length && starts.length < 4; ++n)
+        if (Math.max(Math.abs(left[n]), Math.abs(right[n])) > kHeard * peak && n + note <= length) {
+            starts.push(n);
+            gains.push(0.5 / peakOf(sample.channels.map((c) => c.subarray(n, n + note))));
+            n += note;
+        }
+    if (starts.length === 0) throw new Error('a sample is too short for its phrase');
+    const cycles = Math.max(2, Math.ceil(kPhraseSeconds * kRate / cycle));
+    const out = sample.channels.map(() => new Float32Array(cycles * cycle));
+    for (let k = 0; k < 4 * cycles; ++k) {
+        const cut = k % 4 % starts.length, from = starts[cut], to = Math.floor(k / 4) * cycle + Math.round((k % 4) * beat);
+        for (let n = 0; n < note; ++n)
+            out.forEach((c, ch) => { c[to + n] = gains[cut] * Math.min(1, n / kCutFade, (note - n) / kCutFade) * sample.channels[ch][from + n]; });
+    }
+    return out;
 }
 
 // Feedback as the hand turns it: the same travel of the knob on both engines, whose laws part after 102 %.
@@ -137,7 +161,21 @@ const stereo = [
         question: 'Le mouvement opposé apporte-t-il de l’espace, ou un malaise au casque ?' },
 ].map((scene) => ({ matched: true, ...scene, points: kSteady }));
 
+const kDialogue = [150, 1000, 3000].map((ms) => [`release-${ms}`, `Release ${ms} ms`, { settings: ['duck=100', `duck_release=${ms}`] }]);
+const dialogue = [
+    [120, 'synth', 'synthé', 'Tape'], [90, 'vocal', 'voix', 'Diffuse'], [60, 'synth', 'synthé', 'Bucket'], [40, 'vocal', 'voix', 'Tape'],
+].map(([bpm, kind, name, mode], i) => ({
+    name: `dialogue-${bpm}`, kinds: [kind], bpm, title: `${i + 1}. ${name[0].toUpperCase()}${name.slice(1)} à ${bpm} BPM, dans ${mode}`,
+    settings: [`mode=${mode}`, 'time_sync=1/8.', 'mix=50'], points: [[0, 0.42]], items: kDialogue, reference: ['none', 'Sans ducking', {}],
+    question: 'Quel extrait donne le meilleur dialogue : l’écho s’efface pendant les notes, puis répond dans le silence ? Y en a-t-il un où il pompe entre les notes, ou revient trop tard ?',
+}));
+
 const sets = {
+    dialogue: {
+        title: 'Converse · CNVS-21, le dialogue avec l’écho',
+        intro: 'Quatre groupes, du plus rapide au plus lent, trois extraits chacun. Une phrase découpée dans tes sons joue quatre notes, puis se tait pendant une mesure. La référence est le même rendu SANS ducking : commence par elle. Le direct a le même niveau partout ; seul l’écho change, donc ces extraits ne sont volontairement pas égalisés.',
+        scenes: dialogue,
+    },
     stereo: {
         title: 'Converse · CNVS-20, la stéréo sur tes sons',
         intro: 'Huit groupes, à écouter dans l’ordre, au casque puis sur enceintes si tu peux. Les groupes 1 à 3 choisissent le décalage de Wide. Les groupes 4 et 5 sont en mono, avec un même gain pour tous les extraits : seul l’écho change de niveau. Les autres groupes sont à niveau égal.',
@@ -179,14 +217,14 @@ if (!before && set.scenes.some((s) => (s.items ?? kPair).some(([, , { old }]) =>
 const toMono = ([left, right]) => { const m = left.map((x, i) => 0.5 * (x + right[i])); return [m, m]; };
 const groups = await Promise.all(set.scenes.map((scene) => ({ items: kPair, ...scene, sample: pick(scene.kinds), beside: scene.with && pick(scene.with) }))
     .filter((s) => s.sample && (!s.with || s.beside)).map(async (s) => {
-        const bpm = s.beside?.bpm ?? s.sample.bpm;
-        const source = lay(s.sample, s.once ? Math.min(kSeconds, 240 / bpm) : kSeconds, bpm);
+        const bpm = s.beside?.bpm ?? s.bpm ?? s.sample.bpm;
+        const source = s.bpm ? phrase(s.sample, s.bpm) : lay(s.sample, s.once ? Math.min(kSeconds, 240 / bpm) : kSeconds, bpm);
         const file = (what) => `${s.name}-${what}.wav`, raw = (what) => join(out, 'raw', file(what));
         writeWav(raw('dry'), source);
-        const tail = kTail + kSeconds - source[0].length / kRate;
-        await Promise.all(s.items.map(([what, , { old, most = 125, settings = [] }]) => run(join(resolve(old ? before : 'build/release/tools'), 'converse-render'),
+        const tail = Math.max(0, kTail + kSeconds - source[0].length / kRate), all = s.reference ? [s.reference, ...s.items] : s.items;
+        await Promise.all(all.map(([what, , { old, most = 125, settings = [] }]) => run(join(resolve(old ? before : 'build/release/tools'), 'converse-render'),
             [raw('dry'), raw(what), 'mix=45', ...s.settings, ...settings, 'feedback=70', '--tempo', String(bpm), '--tail', tail.toFixed(3), ...played(s.points ?? kPlayed, most)])));
-        const names = ['dry', ...s.items.map(([what]) => what)];
+        const names = ['dry', ...all.map(([what]) => what)];
         if (s.matched) {
             await run('build/release/tools/converse-match', ['--target', '-20', '--ceiling', '-1', ...names.flatMap((what) => [raw(what), join(out, file(what))])]);
         } else {
@@ -198,13 +236,14 @@ const groups = await Promise.all(set.scenes.map((scene) => ({ items: kPair, ...s
         }
         return {
             title: s.title, question: s.question ?? 'Lequel s’emballe comme tu l’attends ? Lequel est le plus jouable ? Note ce qui manque ou ce qui va trop loin.',
-            reference: file('dry'), items: s.items.map(([what, label]) => ({ label, file: file(what) })),
+            reference: file(s.reference?.[0] ?? 'dry'), items: s.items.map(([what, label]) => ({ label, file: file(what) })),
         };
     }));
 
 writeFileSync(join(out, 'manifest.json'), JSON.stringify({
     title: set.title,
     intro: set.intro,
+    matched: set.scenes.every((s) => s.matched), // the page only says so when it is true
     groups,
 }, null, 2));
 await run(process.execPath, ['tools/listening-page.mjs', join(out, 'manifest.json'), join(out, 'index.html')]);

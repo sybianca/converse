@@ -26,6 +26,7 @@ constexpr const char* kUsage =
     "  --block N         block size in samples (default 128)\n"
     "  --tail SECONDS    silence added after the input, to hear the echo end (default 0)\n"
     "  --wide-delay MS   how late the right channel is in Wide, up to 40 (default: the engine's own)\n"
+    "  --side FILE.wav   what duck_source=Sidechain listens to (default: nothing connected)\n"
     "  --repeats A,B,... keeps these repeats alone, one after the other, each as loud as the first one named.\n"
     "                    The input must be shorter than Time. Mix goes to 100 % and the tail follows by itself\n"
     "  --format F        float32 (default), pcm24, pcm16 or source\n"
@@ -111,7 +112,7 @@ int run (const std::vector<std::string>& args)
 {
     std::vector<std::string> files;
     tools::RenderSettings settings;
-    std::string format = "float32";
+    std::string format = "float32", side;
     double rate = 0.0;
     std::vector<int> repeats;
 
@@ -144,6 +145,8 @@ int run (const std::vector<std::string>& args)
             settings.tailSeconds = number (arg, next());
         else if (arg == "--wide-delay")
             settings.wideDelayMs = number (arg, next());
+        else if (arg == "--side")
+            side = next();
         else if (arg == "--repeats")
             repeats = repeatNumbers (next());
         else if (arg == "--format")
@@ -159,13 +162,6 @@ int run (const std::vector<std::string>& args)
         throw std::runtime_error (std::string ("two file names expected, before the settings\n\n") + kUsage);
     if (rate != 0.0 && (rate < 8000.0 || rate > 384000.0))
         throw std::runtime_error ("--rate goes from 8000 to 384000");
-    for (const auto& [id, value] : settings.values)
-        if (const auto why = tools::whyUnavailable (id); ! why.empty())
-            throw std::runtime_error (why);
-
-    for (const auto& change : settings.changes)
-        if (const auto why = tools::whyUnavailable (change.id); ! why.empty())
-            throw std::runtime_error (why);
     const auto source = tools::readWav (files[0]);
     auto target = tools::SampleFormat::Float32;
     if (format == "source")
@@ -178,6 +174,8 @@ int run (const std::vector<std::string>& args)
         throw std::runtime_error ("unknown format " + format);
 
     const auto input = rate == 0.0 ? source.audio : tools::resample (source.audio, rate);
+    if (! side.empty())
+        settings.side = tools::resample (tools::readWav (side).audio, input.sampleRate);
     tools::writeWav (files[1], repeats.empty() ? tools::render (input, settings) : onlyRepeats (input, settings, repeats), target);
     return 0;
 }

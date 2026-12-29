@@ -40,3 +40,4 @@ add_test(NAME third_party_listed
 converse_add_tests(converse_mode_tests SOURCES engine/ModesTests.cpp LIBS converse_render_core converse_sources converse_loudness)
 converse_add_tests(converse_motion_tests SOURCES engine/MotionTests.cpp LIBS converse_render_core converse_sources converse_loudness)
 converse_add_tests(converse_stereo_tests SOURCES engine/StereoTests.cpp LIBS converse_render_core converse_sources converse_loudness)
+converse_add_tests(converse_duck_tests SOURCES engine/DuckTests.cpp LIBS converse_render_core converse_sources)

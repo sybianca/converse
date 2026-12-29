@@ -34,9 +34,10 @@ export function validateManifest(manifest, baseDir) {
     };
 
     if (!isObject(manifest)) return ['manifest: expected a JSON object'];
-    checkKeys(manifest, ['title', 'intro', 'groups'], 'manifest');
+    checkKeys(manifest, ['title', 'intro', 'groups', 'matched'], 'manifest');
     checkText(manifest.title, 'title');
     if (manifest.intro !== undefined && typeof manifest.intro !== 'string') errors.push('intro: expected a string');
+    if (manifest.matched !== undefined && typeof manifest.matched !== 'boolean') errors.push('matched: expected true or false');
     if (!Array.isArray(manifest.groups) || manifest.groups.length === 0) {
         errors.push('groups: expected a non-empty array');
         return errors;
@@ -465,7 +466,7 @@ export function buildPage(manifest) {
 </head>
 <body>
 <h1>${escapeHtml(manifest.title)}</h1>
-${intro}<p class="muted">Les niveaux des extraits ont été égalisés en LUFS. Cette page n’affirme rien sur le son : à toi d’écouter. Dans chaque groupe, les extraits sont mélangés à chaque ouverture ; leurs vrais noms restent cachés jusqu’à « Révéler ».</p>
+${intro}<p class="muted">${manifest.matched === false ? '' : 'Les niveaux des extraits ont été égalisés en LUFS. '}Cette page n’affirme rien sur le son : à toi d’écouter. Dans chaque groupe, les extraits sont mélangés à chaque ouverture ; leurs vrais noms restent cachés jusqu’à « Révéler ».</p>
 <p class="muted">Clavier, dans le groupe encadré : espace lance ou met en pause, les lettres choisissent un extrait, 0 choisit la référence.</p>
 <noscript><p class="error">Cette page a besoin de JavaScript.</p></noscript>
 <div class="row"><label><input type="checkbox" id="loop" checked> Lecture en boucle</label></div>

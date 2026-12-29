@@ -44,27 +44,12 @@ std::pair<params::Id, double> parseSetting (std::string_view text)
     return { *id, *value };
 }
 
-std::string whyUnavailable (params::Id id)
-{
-    using params::Id;
-    const auto& info = params::info (id);
-    switch (id)
-    {
-        case Id::Mode: case Id::Time: case Id::TimeSync: case Id::Feedback: case Id::Mix: case Id::Drive: case Id::Wear:
-        case Id::Wobble: case Id::LowCut: case Id::HighCut: case Id::Output: case Id::Bypass:
-        case Id::MotionType: case Id::MotionPlace: case Id::MotionRate: case Id::MotionSync: case Id::PhaserDepth: case Id::PhaserRes:
-        case Id::FilterType: case Id::FilterFreq: case Id::FilterRes: case Id::ShiftHz: case Id::ShiftDepth: case Id::PitchSemi:
-        case Id::PitchFine: case Id::PitchGrain: case Id::Stereo: case Id::Width:
-            return {};
-        default:
-            return "the engine does not use \"" + std::string (info.id) + "\" yet";
-    }
-}
-
 AudioBuffer render (const AudioBuffer& input, const RenderSettings& settings)
 {
     if (settings.blockSize < 1 || settings.tailSeconds < 0.0 || input.channels.empty() || input.channels.size() > 2)
         throw std::runtime_error ("render: block size from 1, tail from 0, one or two channels");
+    if (settings.side.channels.size() > 2 || (! settings.side.channels.empty() && settings.side.sampleRate != input.sampleRate))
+        throw std::runtime_error ("render: the side-chain has one or two channels, at the rate of the input");
 
     AudioBuffer buffer = input;
     // A mono file has no sides: a stereo setting gives it two channels.
@@ -75,6 +60,9 @@ AudioBuffer render (const AudioBuffer& input, const RenderSettings& settings)
         buffer.channels.push_back (buffer.channels[0]);
     const auto frames = input.frames() + static_cast<std::size_t> (std::llround (settings.tailSeconds * input.sampleRate));
     for (auto& channel : buffer.channels)
+        channel.resize (frames, 0.0f);
+    auto side = settings.side.channels; // silent once over
+    for (auto& channel : side)
         channel.resize (frames, 0.0f);
 
     Engine engine;
@@ -95,10 +83,13 @@ AudioBuffer render (const AudioBuffer& input, const RenderSettings& settings)
                 engine.setParameter (change.id, change.value);
         }
         std::array<float*, 2> pointers {};
+        std::array<const float*, 2> sidePointers {};
+        for (std::size_t c = 0; c < side.size(); ++c)
+            sidePointers[c] = side[c].data() + start;
         for (std::size_t c = 0; c < buffer.channels.size(); ++c)
             pointers[c] = buffer.channels[c].data() + start;
         const int n = static_cast<int> (std::min (frames - start, static_cast<std::size_t> (settings.blockSize)));
-        engine.process (pointers.data(), channels, pointers.data(), channels, n);
+        engine.process (pointers.data(), channels, pointers.data(), channels, n, sidePointers.data(), static_cast<int> (side.size()));
     }
     return buffer;
 }

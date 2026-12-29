@@ -26,15 +26,12 @@ struct RenderSettings
     double bpm = 0.0;                                  // 0: no tempo from the host, so 120
     int blockSize = 128;
     double tailSeconds = 0.0; // silence added after the input
+    AudioBuffer side {};      // what duck_source=Sidechain listens to; empty: nothing connected
     double wideDelayMs = 0.0; // of the right channel in Wide; 0: the engine's own
 };
 
 // Reads "feedback=97", "time_sync=1/8." or "mode=Clean". Throws std::runtime_error with a readable message.
 std::pair<params::Id, double> parseSetting (std::string_view text);
-
-// Why this setting cannot be rendered yet, or an empty string. The engine grows step by step (docs/BACKLOG.md),
-// and a render that silently ignored a setting would mislead whoever listens to it.
-std::string whyUnavailable (params::Id);
 
 AudioBuffer render (const AudioBuffer& input, const RenderSettings&);
 

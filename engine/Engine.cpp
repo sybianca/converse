@@ -36,6 +36,8 @@ void applyWidth (float& left, float& right, float width) noexcept
     right = bounded (middle - wide);
 }
 
+float finite (float x) noexcept { return std::isfinite (x) ? x : 0.0f; }
+
 double decibelsToGain (double db) noexcept { return std::pow (10.0, db / 20.0); }
 
 const params::Info& timeInfo() noexcept { return params::info (params::Id::Time); }
@@ -64,6 +66,8 @@ void Engine::reset() noexcept
     loop_.reset();
     for (auto& dc : effectDc_)
         dc.reset();
+    const auto duck = duckTargets();
+    ducker_.prepare (sampleRate_, duck.effect, duck.dry, duck.thresholdDb, duck.releaseMs);
     inputGate_.reset (inputGate_.target());
     makeup_.reset (makeup_.target());
     width_.reset (width_.target());
@@ -88,6 +92,14 @@ double Engine::timeMs() const noexcept
 {
     const int note = static_cast<int> (parameter (params::Id::TimeSync));
     return note > 0 ? tempo::noteDuration (note, bpm_, timeInfo().min, timeInfo().max).ms : parameter (params::Id::Time);
+}
+
+// Bypass hands the sound back as it came: nothing is ducked.
+Engine::DuckTargets Engine::duckTargets() const noexcept
+{
+    using params::Id;
+    const bool bypassed = parameter (Id::Bypass) >= 0.5;
+    return { bypassed ? 0.0 : parameter (Id::Duck), bypassed ? 0.0 : parameter (Id::DuckDry), parameter (Id::DuckThreshold), parameter (Id::DuckRelease) };
 }
 
 void Engine::updateTargets() noexcept
@@ -127,6 +139,8 @@ void Engine::updateTargets() noexcept
     makeup_.setTarget (static_cast<float> (driveMakeup (loop.mode, loop.drive)), rampLength_);
 
     width_.setTarget (static_cast<float> (share (Id::Width)), rampLength_);
+    const auto duck = duckTargets();
+    ducker_.setTargets (duck.effect, duck.dry, duck.thresholdDb, duck.releaseMs);
 
     const bool bypassed = parameter (Id::Bypass) >= 0.5;
     inputGate_.setTarget (bypassed ? 0.0f : 1.0f, rampLength_);
@@ -152,12 +166,16 @@ void Engine::aimEffectDc (Stereo stereo) noexcept
     }
 }
 
-void Engine::process (const float* const* in, int numIn, float* const* out, int numOut, int numSamples) noexcept
+void Engine::process (const float* const* in, int numIn, float* const* out, int numOut, int numSamples,
+                      const float* const* side, int numSide) noexcept
 {
     const FlushDenormals flush;
     updateTargets();
     const auto stereoNow = stereo (numOut);
     aimEffectDc (stereoNow);
+    const bool sidechained = parameter (params::Id::DuckSource) >= 0.5;
+    const float* const sideLeft = side != nullptr && numSide > 0 ? side[0] : nullptr;
+    const float* const sideRight = side != nullptr && numSide > 1 ? side[1] : sideLeft;
 
     for (int i = 0; i < numSamples; ++i)
     {
@@ -171,9 +189,13 @@ void Engine::process (const float* const* in, int numIn, float* const* out, int 
         std::array<float, 2> fed {}, effect {};
         for (std::size_t c = 0; c < dry.size(); ++c)
         {
-            dry[c] = std::isfinite (dry[c]) ? dry[c] : 0.0f;
+            dry[c] = finite (dry[c]);
             fed[c] = gate * std::clamp (dry[c], -kLoopInputLimit, kLoopInputLimit);
         }
+        std::array<float, 2> key = dry;
+        if (sidechained)
+            key = { sideLeft != nullptr ? finite (sideLeft[i]) : 0.0f, sideRight != nullptr ? finite (sideRight[i]) : 0.0f };
+        const auto duck = ducker_.next (key[0], key[1]);
         loop_.process (fed.data(), effect.data(), numOut);
         for (int ch = 0; ch < numOut; ++ch)
         {
@@ -187,7 +209,9 @@ void Engine::process (const float* const* in, int numIn, float* const* out, int 
         for (int ch = 0; ch < numOut; ++ch)
         {
             const auto c = static_cast<std::size_t> (ch);
-            const float x = dry[c], e = effect[c];
+            // After every guard: ducking only lowers. A gain of 1 skips the product, which would flush the denormals of
+            // a dry sound that must come out bit-exact.
+            const float x = duck.dry == 1.0f ? dry[c] : dry[c] * duck.dry, e = effect[c] * duck.effect;
             // Skipping the sum keeps the dry sound bit-exact, the sign of zero included.
             const float mixed = wet == 0.0f ? x : x + wet * (e - x);
             out[ch][i] = gain == 1.0f ? mixed : mixed * gain;

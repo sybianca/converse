@@ -28,6 +28,8 @@ double share (double rate, int mode, int effect, int stereo, double seconds)
     engine.setParameter (Id::Stereo, stereo);
     engine.setParameter (Id::Width, 120.0);
     engine.setParameter (Id::ShiftDepth, 50.0);
+    engine.setParameter (Id::Duck, 100.0); // both gains on the move
+    engine.setParameter (Id::DuckDry, 50.0);
     engine.prepare (rate, kBlock);
     std::array<std::vector<float>, 2> block { std::vector<float> (kBlock), std::vector<float> (kBlock) };
     const std::array<float*, 2> p { block[0].data(), block[1].data() };
