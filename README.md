@@ -2,7 +2,7 @@
 
 A creative echo whose repeats wear out a little more at every pass. Fourth plug-in of the Confine, Contort and Convect family.
 
-**Status: early prototype.** The plug-in uses a generic editor. Live and Reaper checks are still pending.
+**Status: early prototype.** The plug-in uses a generic editor. The first [host checks](docs/CNVS-32-retours.md) passed in Ableton Live (AU and VST3) and REAPER (AU, VST3 and CLAP) on Apple silicon.
 
 ![Converse window, design mockup](docs/ui/tape.png)
 
