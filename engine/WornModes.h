@@ -71,7 +71,7 @@ private:
     double push_ = 0.0; // Drive as a gain minus 1
     LinearRamp<double> wear_, wobble_;
     int rampLength_ = 1, glideLength_ = 1, slowGlideLength_ = 1;
-    bool stale_ = true;
+    bool stale_ = true, moving_ = true; // coefficients to compute again; some ramp on its way
 
     // Bucket
     double levelFall_ = 0.0;
@@ -141,7 +141,7 @@ private:
 
     double level_ = 0.0; // peak, held then falling
     double power_ = 0.0; // mean square
-    double raised_ = 0.0;
+    double raised_ = 0.0, area_ = 0.0, areaPush_ = 0.0; // the last raised sample, and its area under that push
     SteepLowPass<2> bucketHigh_;
     FirstOrderFilter bucketLow_;
 

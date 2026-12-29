@@ -259,6 +259,40 @@ TEST_CASE ("Straight treats both channels alike, and keeps them apart", "[stereo
         }
 }
 
+// Two channels take shortcuts of their own through some filters; a single one does not.
+TEST_CASE ("One channel sounds as it does with two", "[stereo]")
+{
+    const auto x = mono (tools::Source::Phrase, 2.0);
+    for (int mode = 0; mode < 5; ++mode)
+        for (int effect = 0; effect < 5; ++effect)
+            for (int place = 0; place < (effect == 0 ? 1 : 2); ++place)
+            {
+                CAPTURE (mode, effect, place);
+                const auto play = [&] (int channels)
+                {
+                    Engine engine;
+                    for (const auto& [id, value] : with (asOpened (mode, kStraight), { { Id::MotionType, effect }, { Id::MotionPlace, place }, { Id::ShiftDepth, 50.0 }, { Id::Wear, 70.0 }, { Id::Feedback, 60.0 } }))
+                        engine.setParameter (id, value);
+                    engine.prepare (kRate, 128);
+                    std::vector<float> left (x.frames()), right (x.frames());
+                    for (std::size_t n = 0; n + 128 <= x.frames(); n += 128)
+                    {
+                        const std::array<const float*, 2> in { &x.channels[0][n], &x.channels[1][n] };
+                        const std::array<float*, 2> out { &left[n], &right[n] };
+                        engine.process (in.data(), 2, out.data(), channels, 128);
+                    }
+                    return left;
+                };
+                const auto one = play (1), two = play (2);
+                CHECK (peakOf (two, 0, two.size()) > 0.05);
+#if defined(__clang__)
+                CHECK (difference (one, two) == 0.0);
+#else
+                CHECK (difference (one, two) < 1e-5); // GCC may fuse products and sums differently on each path
+#endif
+            }
+}
+
 TEST_CASE ("Wide leaves the left channel alone, and the right one comes 11 ms later", "[stereo]")
 {
     const auto x = mono (tools::Source::Phrase, 2.0);

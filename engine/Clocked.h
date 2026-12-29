@@ -58,7 +58,10 @@ public:
         {
             phase_ -= 1.0;
             ++index_;
-            load();
+            a_ = b_;
+            b_ = c_;
+            c_ = d_;
+            d_ = draw (stream_, index_ + 2);
         }
     }
 

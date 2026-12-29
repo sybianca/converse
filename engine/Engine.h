@@ -64,6 +64,7 @@ private:
     double sampleRate_ = 48000.0;
     double bpm_ = tempo::kDefaultBpm;
     int rampLength_ = 1;
+    bool changed_ = true; // some setting, since the targets were last computed
     EchoLoop loop_;
     std::array<double, 2> effectDcHz_ {};
     std::array<DcBlocker, 2> effectDc_; // the clip that ends each pass can rectify a lopsided wave (docs/adr/0002)

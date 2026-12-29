@@ -164,7 +164,7 @@ void EchoLoop::set (const Settings& s) noexcept
     highCut_.set (s.highCutHz, rampLength_);
     wearLow_.set (s.wear > 0.0 ? between (kWearLowFromHz, kWearLowToHz, s.wear) : 0.0, rampLength_);
     wearHigh_.set (s.wear > 0.0 ? between (kWearHighFromHz, kWearHighToHz, s.wear) : 0.0, rampLength_);
-    stale_ = true;
+    stale_ = moving_ = true;
 }
 
 void EchoLoop::updateCoefficients() noexcept
@@ -177,7 +177,7 @@ void EchoLoop::updateCoefficients() noexcept
     stale_ = false;
 }
 
-void EchoLoop::advanceControls() noexcept
+void EchoLoop::advanceRamps() noexcept
 {
     feedback_.next();
     cross_.next();
@@ -188,6 +188,14 @@ void EchoLoop::advanceControls() noexcept
     for (auto* cutoff : { &lowCut_, &highCut_, &wearLow_, &wearHigh_ })
         moved = cutoff->advance() || moved;
     stale_ = stale_ || moved;
+    moving_ = feedback_.moving() || cross_.moving() || late_.moving() || drive_.moving() || lowCut_.moving() || highCut_.moving()
+              || wearLow_.moving() || wearHigh_.moving();
+}
+
+void EchoLoop::advanceControls() noexcept
+{
+    if (moving_)
+        advanceRamps();
     // Counted from reset(), not from the block, so that the block size changes nothing.
     const bool refresh = tick_ % static_cast<std::uint32_t> (kCoefficientPeriod) == 0;
     if (stale_ && refresh)
@@ -217,10 +225,9 @@ double EchoLoop::Heads::read (const DelayLine& line) const noexcept
     return a + fade * (b - a);
 }
 
-float EchoLoop::pass (int channel, double x) noexcept
+// Low cut and High cut. A filter that is off is skipped and forgets its past.
+double EchoLoop::cut (Channel& c, double x) const noexcept
 {
-    auto& c = channels_[static_cast<std::size_t> (channel)];
-    // A filter that is off is skipped and forgets its past.
     if (lowCut_.active())
         x = blend (x, c.lowCut, lowCutShape_, lowCut_.amount.value());
     else
@@ -229,30 +236,52 @@ float EchoLoop::pass (int channel, double x) noexcept
         x = blend (x, c.highCut, highCutShape_, highCut_.amount.value());
     else
         c.highCut.reset();
+    return x;
+}
 
-    if (mode_ != Mode::Clean)
-        x = c.worn.process (x, worn_, channel);
-    else
-        x = saturate (x, push_);
-
-    if (mode_ == Mode::Clean && wearLow_.active())
+double EchoLoop::clean (Channel& c, double x) const noexcept
+{
+    x = saturate (x, push_);
+    if (wearLow_.active())
     {
         x = blend (x, c.wearLow, wearLowShape_, wearLow_.amount.value());
-        x = blend (x, c.wearHigh, wearHighShape_, wearHigh_.amount.value());
+        return blend (x, c.wearHigh, wearHighShape_, wearHigh_.amount.value());
     }
-    else
-    {
-        c.wearLow.reset();
-        c.wearHigh.reset();
-    }
+    c.wearLow.reset();
+    c.wearHigh.reset();
+    return x;
+}
 
-    x = c.loopMotion.process (x, motion_, MotionPlace::Loop, channel);
-
+float EchoLoop::bound (Channel& c, double x) noexcept
+{
     const float y = softClip (static_cast<float> (c.dc.process (static_cast<float> (x))), kLineKnee, kLineCeiling);
     if (std::isfinite (y))
         return y;
     c.clearFilters(); // this channel alone starts again
     return 0.0f;
+}
+
+void EchoLoop::pass (std::array<double, kChannels>& x, int channels) noexcept
+{
+    const auto count = static_cast<std::size_t> (channels);
+    auto& [left, right] = channels_;
+    for (std::size_t c = 0; c < count; ++c)
+        x[c] = cut (channels_[c], x[c]);
+
+    if (mode_ == Mode::Clean)
+        for (std::size_t c = 0; c < count; ++c)
+            x[c] = clean (channels_[c], x[c]);
+    else
+        for (std::size_t c = 0; c < count; ++c)
+            x[c] = channels_[c].worn.process (x[c], worn_, static_cast<int> (c));
+
+    if (channels == 2)
+        MotionChannel::processBoth (left.loopMotion, right.loopMotion, x, motion_, MotionPlace::Loop);
+    else
+        x[0] = left.loopMotion.process (x[0], motion_, MotionPlace::Loop);
+
+    for (std::size_t c = 0; c < count; ++c)
+        channels_[c].line.write (bound (channels_[c], x[c]));
 }
 
 void EchoLoop::process (const float* in, float* out, int channels) noexcept
@@ -269,12 +298,11 @@ void EchoLoop::process (const float* in, float* out, int channels) noexcept
         const auto& late = path_.late();
         const auto aimOutput = [&] (const HeadPath::Position& p) { return aim (p, headStart_, 1.0, motion_.delay (MotionPlace::Loop) + motion_.delay (MotionPlace::Post)); };
         const auto aimLoop = [&] (const HeadPath::Position& p) { return aim (p, worn_.lag(), kLagOfTime, motion_.delay (MotionPlace::Loop)); };
-        std::array<Heads, kChannels> output { aimOutput (now), {} }, loop { aimLoop (late), {} };
-        if (channels == 2)
-        {
-            output[1] = now.apart() ? aimOutput (now.right()) : output[0];
-            loop[1] = late.apart() ? aimLoop (late.right()) : loop[0];
-        }
+        const Heads output = aimOutput (now), loop = aimLoop (late);
+        // The right channel reads at the same places, but in Wide.
+        const bool outputApart = channels == 2 && now.apart(), loopApart = channels == 2 && late.apart();
+        const Heads outputRight = outputApart ? aimOutput (now.right()) : Heads {}, loopRight = loopApart ? aimLoop (late.right()) : Heads {};
+        const std::array outputs { &output, outputApart ? &outputRight : &output }, loops { &loop, loopApart ? &loopRight : &loop };
 
         std::array<double, kChannels> fed {}, heard {}, back {};
         for (int ch = 0; ch < channels; ++ch)
@@ -282,11 +310,14 @@ void EchoLoop::process (const float* in, float* out, int channels) noexcept
             const auto c = static_cast<std::size_t> (ch);
             auto& channel = channels_[c];
             fed[c] = static_cast<double> (inner[c][static_cast<std::size_t> (i)]);
-            heard[c] = channel.postMotion.process (output[c].read (channel.line), motion_, MotionPlace::Post, ch);
-            back[c] = feedback_.value() * loop[c].read (channel.line);
+            heard[c] = outputs[c]->read (channel.line);
+            back[c] = feedback_.value() * loops[c]->read (channel.line);
         }
-        if (channels == 2)
+        if (channels == 1)
+            heard[0] = channels_[0].postMotion.process (heard[0], motion_, MotionPlace::Post);
+        else
         {
+            MotionChannel::processBoth (channels_[0].postMotion, channels_[1].postMotion, heard, motion_, MotionPlace::Post);
             if (const double cross = cross_.value(); cross > 0.0)
             {
                 // The loop takes the mean of the two inputs, so that it wears a mono sound as it does in Straight. Only one
@@ -304,9 +335,10 @@ void EchoLoop::process (const float* in, float* out, int channels) noexcept
         for (int ch = 0; ch < channels; ++ch)
         {
             const auto c = static_cast<std::size_t> (ch);
-            channels_[c].line.write (pass (ch, fed[c] + back[c]));
+            fed[c] += back[c];
             inner[c][static_cast<std::size_t> (i)] = static_cast<float> (heard[c]);
         }
+        pass (fed, channels);
     }
 
     for (int ch = 0; ch < channels; ++ch)

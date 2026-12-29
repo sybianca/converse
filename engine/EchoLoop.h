@@ -61,6 +61,7 @@ private:
         void reset() noexcept;
         bool advance() noexcept; // true while the frequency moves
         double hz() const noexcept;
+        bool moving() const noexcept { return octave.moving() || amount.moving(); }
         bool active() const noexcept { return amount.value() > 0.0; }
     };
 
@@ -84,9 +85,13 @@ private:
     };
 
     void advanceControls() noexcept;
+    void advanceRamps() noexcept;
     void updateCoefficients() noexcept;
     static Heads aim (const HeadPath::Position&, double lag, double most, double taken) noexcept; // `most`: as a share of the delay
-    float pass (int channel, double x) noexcept;
+    void pass (std::array<double, kChannels>& x, int channels) noexcept; // x: input and return, then what the lines take
+    static float bound (Channel&, double x) noexcept;
+    double clean (Channel&, double x) const noexcept;
+    double cut (Channel&, double x) const noexcept;
 
     std::array<Channel, kChannels> channels_;
     Mode mode_ = Mode::Clean;
@@ -98,7 +103,7 @@ private:
     double headStart_ = 0.0; // D, in internal samples
     int rampLength_ = 1;
     std::uint32_t tick_ = 0;
-    bool stale_ = true;
+    bool stale_ = true, moving_ = true; // coefficients to compute again; some ramp on its way
 
     LinearRamp<double> feedback_, drive_;
     LinearRamp<double> cross_; // Ping-pong: 0, each channel feeds itself; 1, each feeds the other

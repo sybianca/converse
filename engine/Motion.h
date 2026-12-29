@@ -69,8 +69,9 @@ public:
     void advance (double feedback, bool refresh, int refreshPeriod) noexcept;
 
     bool running (MotionPlace, MotionEffect) const noexcept; // heard, or getting ready to be
-    bool idle (MotionPlace) const noexcept;
+    bool idle (MotionPlace p) const noexcept { return idle_[static_cast<std::size_t> (p)]; }
     double amount (MotionPlace, MotionEffect) const noexcept;
+    bool alone (MotionPlace p, MotionEffect e) const noexcept { return alone_[static_cast<std::size_t> (p)] == e; } // nothing else runs there
     double delay (MotionPlace p) const noexcept { return offsets_[static_cast<std::size_t> (p)].value(); } // of Pitch, in internal samples
     static int pitchMemory (double internalRate) noexcept; // longest delay of a Pitch head
 
@@ -117,7 +118,9 @@ private:
     };
     const Side& side (int channel) const noexcept { return sides_[apart_ ? static_cast<std::size_t> (channel) : 0]; }
 
-    bool uses (MotionEffect) const noexcept;
+    bool uses (MotionEffect e) const noexcept { return used_[static_cast<std::size_t> (e) - 1]; }
+    void noteRunning() noexcept;
+    void advanceRamps() noexcept;
     void aimCoefficients (bool jump, int samples) noexcept;
     void aimSweep (Side&, double swing, bool jump, int samples) noexcept;
     void shapeFilter (Side&) noexcept;
@@ -133,6 +136,10 @@ private:
     MotionSettings settings_;
     std::array<std::array<Slot, kMotionEffects>, kMotionPlaces> slots_;
     std::array<LinearRamp<double>, kMotionPlaces> offsets_;
+    bool moving_ = true; // some ramp or slot is on its way; otherwise there is nothing to advance in them
+    std::array<bool, kMotionPlaces> idle_ { true, true }; // from what runs in slots_
+    std::array<bool, kMotionEffects> used_ {};
+    std::array<MotionEffect, kMotionPlaces> alone_ {}; // Off when none runs, or several
     double phase_ = 0.0, shiftPhase_ = 0.0; // turns
     bool wasUsed_ = false;
 
@@ -149,6 +156,7 @@ private:
     Glide filterK_, filterPeak_;
     std::array<double, kShiftPoles> shiftPoles_ {};
     TopCut::Coefficients top_;
+    double topAt_ = 0.0; // what top_ was computed for, in octaves
     SecondOrderCoefficients shiftLow_, pitchLow_, floorLow_, floorHigh_;
     double floor_ = 0.0;
     ReadPoint still_;
@@ -161,9 +169,28 @@ public:
     void prepare (double internalRate);
     void reset() noexcept;       // the memory of Pitch included
     void clear() noexcept;       // the filters alone
-    double process (double x, const MotionShape&, MotionPlace, int channel = 0) noexcept;
+    double process (double x, const MotionShape& s, MotionPlace place, int channel = 0) noexcept
+    {
+        if (! s.idle (place))
+            return apply (x, s, place, channel);
+        if (used_)
+            clear(); // an effect that is off forgets its past
+        return x;
+    }
+
+    // The same on both channels, faster for Shift, a long chain of filters.
+    static void processBoth (MotionChannel& left, MotionChannel& right, std::array<double, 2>& x, const MotionShape& s, MotionPlace place) noexcept
+    {
+        if (s.alone (place, MotionEffect::Shift))
+            shiftBoth (left, right, x, s, place);
+        else
+            x = { left.process (x[0], s, place, 0), right.process (x[1], s, place, 1) };
+    }
 
 private:
+    static void shiftBoth (MotionChannel& left, MotionChannel& right, std::array<double, 2>& x, const MotionShape&, MotionPlace) noexcept;
+    double carry (double x, const MotionShape&, const MotionShape::Side&) noexcept; // from the filters of Shift to its output
+    double apply (double x, const MotionShape&, MotionPlace, int channel) noexcept;
     double phaser (double x, const MotionShape&, const MotionShape::Side&) noexcept;
     double shift (double x, const MotionShape&, const MotionShape::Side&) noexcept;
     double pitch (double x, const MotionShape&, const MotionShape::Side&, MotionPlace) noexcept;

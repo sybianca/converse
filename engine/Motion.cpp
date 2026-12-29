@@ -69,6 +69,8 @@ void MotionShape::reset() noexcept
         offset.reset (offset.target());
     for (auto* r : { &phaserDepth_, &phaserSharp_, &filterOctave_, &filterSharp_, &shiftHz_, &shiftDepth_, &topOctave_, &semitones_, &filterMix_[0], &filterMix_[1], &filterMix_[2] })
         r->reset (r->target());
+    moving_ = true;
+    noteRunning();
     // Every movement starts when the first sample comes out of the conversion.
     phase_ = -inputDelay_ * settings_.rateHz / rate_;
     shiftPhase_ = 0.0;
@@ -139,18 +141,53 @@ void MotionShape::set (const MotionSettings& s) noexcept
         }
         offsets_[p].setTarget (slots_[p][at (MotionEffect::Pitch)].wanted ? pitchDelay() : 0.0, offsetRamp_);
     }
+    moving_ = true;
+    noteRunning();
 }
 
 bool MotionShape::running (MotionPlace p, MotionEffect e) const noexcept { return slots_[at (p)][at (e)].running; }
 double MotionShape::amount (MotionPlace p, MotionEffect e) const noexcept { return slots_[at (p)][at (e)].amount.value(); }
-bool MotionShape::uses (MotionEffect e) const noexcept { return running (MotionPlace::Loop, e) || running (MotionPlace::Post, e); }
 
-bool MotionShape::idle (MotionPlace p) const noexcept
+void MotionShape::noteRunning() noexcept
 {
-    for (const auto& slot : slots_[at (p)])
-        if (slot.running)
-            return false;
-    return true;
+    used_.fill (false);
+    for (std::size_t p = 0; p < slots_.size(); ++p)
+    {
+        idle_[p] = true;
+        alone_[p] = MotionEffect::Off;
+        for (std::size_t e = 0; e < slots_[p].size(); ++e)
+            if (slots_[p][e].running)
+            {
+                alone_[p] = idle_[p] ? static_cast<MotionEffect> (e + 1) : MotionEffect::Off;
+                idle_[p] = false;
+                used_[e] = true;
+            }
+    }
+}
+
+void MotionShape::advanceRamps() noexcept
+{
+    moving_ = false;
+    for (auto& place : slots_)
+        for (auto& slot : place)
+        {
+            if (slot.wait > 0)
+                --slot.wait;
+            slot.amount.setTarget (slot.wanted && slot.wait == 0 ? 1.0 : 0.0, fade_);
+            slot.amount.next();
+            slot.running = slot.wanted || slot.amount.value() > 0.0;
+            moving_ = moving_ || slot.wait > 0 || slot.amount.moving();
+        }
+    const auto step = [this] (LinearRamp<double>& r)
+    {
+        r.next();
+        moving_ = moving_ || r.moving();
+    };
+    for (auto& offset : offsets_)
+        step (offset);
+    for (auto* r : { &phaserDepth_, &phaserSharp_, &filterOctave_, &filterSharp_, &shiftHz_, &shiftDepth_, &topOctave_, &semitones_, &filterMix_[0], &filterMix_[1], &filterMix_[2] })
+        step (*r);
+    noteRunning();
 }
 
 double MotionShape::wantedHalf() const noexcept
@@ -241,24 +278,18 @@ void MotionShape::aimCoefficients (bool jump, int samples) noexcept
     filterPeak_.aim (1.0 / peakOf (q), jump, samples);
 
     if (jump || topOctave_.moving() || uses (MotionEffect::Pitch) || uses (MotionEffect::Shift))
-        top_ = TopCut::Coefficients::at (kTopHz / std::exp2 (uses (MotionEffect::Pitch) ? topOctave_.value() : 0.0), rate_);
+    {
+        const double octave = uses (MotionEffect::Pitch) ? topOctave_.value() : 0.0;
+        if (jump || octave != topAt_)
+            top_ = TopCut::Coefficients::at (kTopHz / std::exp2 (octave), rate_);
+        topAt_ = octave;
+    }
 }
 
 void MotionShape::advance (double feedback, bool refresh, int refreshPeriod) noexcept
 {
-    for (auto& place : slots_)
-        for (auto& slot : place)
-        {
-            if (slot.wait > 0)
-                --slot.wait;
-            slot.amount.setTarget (slot.wanted && slot.wait == 0 ? 1.0 : 0.0, fade_);
-            slot.amount.next();
-            slot.running = slot.wanted || slot.amount.value() > 0.0;
-        }
-    for (auto& offset : offsets_)
-        offset.next();
-    for (auto* r : { &phaserDepth_, &phaserSharp_, &filterOctave_, &filterSharp_, &shiftHz_, &shiftDepth_, &topOctave_, &semitones_, &filterMix_[0], &filterMix_[1], &filterMix_[2] })
-        r->next();
+    if (moving_)
+        advanceRamps();
 
     phase_ += settings_.rateHz / rate_;
     phase_ -= std::floor (phase_);
@@ -343,14 +374,8 @@ void MotionChannel::reset() noexcept
     memory_.reset();
 }
 
-double MotionChannel::process (double x, const MotionShape& s, MotionPlace place, int channel) noexcept
+double MotionChannel::apply (double x, const MotionShape& s, MotionPlace place, int channel) noexcept
 {
-    if (s.idle (place))
-    {
-        if (used_)
-            clear(); // an effect that is off forgets its past
-        return x;
-    }
     used_ = true;
     const auto& side = s.side (channel);
     // One at a time, two during a crossfade. Between the sound and an effect of gain 1 at most, the gain stays 1 at most.
@@ -390,16 +415,31 @@ double MotionChannel::phaser (double x, const MotionShape& s, const MotionShape:
 
 double MotionChannel::shift (double x, const MotionShape& s, const MotionShape::Side& side) noexcept
 {
-    x = shiftTop_.process (shiftLow_.process (x, s.shiftLow_), s.top_);
+    return carry (shiftTop_.process (shiftLow_.process (x, s.shiftLow_), s.top_), s, side);
+}
+
+void MotionChannel::shiftBoth (MotionChannel& left, MotionChannel& right, std::array<double, 2>& x, const MotionShape& s, MotionPlace place) noexcept
+{
+    left.used_ = right.used_ = true;
+    auto y = MotionShape::TopCut::processBoth (left.shiftTop_, right.shiftTop_,
+                                               { left.shiftLow_.process (x[0], s.shiftLow_), right.shiftLow_.process (x[1], s.shiftLow_) }, s.top_);
+    y = { left.carry (y[0], s, s.side (0)), right.carry (y[1], s, s.side (1)) };
+    const double amount = s.amount (place, MotionEffect::Shift);
+    for (std::size_t c = 0; c < x.size(); ++c)
+        x[c] += amount * (y[c] - x[c]);
+}
+
+double MotionChannel::carry (double x, const MotionShape& s, const MotionShape::Side& side) noexcept
+{
     std::array<double, 2> chain { x, x };
-    for (std::size_t i = 0; i < shift_.size(); ++i)
-    {
-        double& v = chain[i % 2];
-        const double c = s.shiftPoles_[i];
-        const double out = c * v + shift_[i];
-        shift_[i] = v - c * out;
-        v = out;
-    }
+    for (std::size_t i = 0; i < shift_.size(); i += 2)
+        for (std::size_t k = 0; k < 2; ++k) // both chains side by side
+        {
+            const double c = s.shiftPoles_[i + k], v = chain[k];
+            const double out = c * v + shift_[i + k];
+            shift_[i + k] = v - c * out;
+            chain[k] = out;
+        }
     return chain[0] * side.shiftCos + chain[1] * side.shiftSin;
 }
 

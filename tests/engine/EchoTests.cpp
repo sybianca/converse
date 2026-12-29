@@ -132,6 +132,42 @@ TEST_CASE ("Synced Time follows the tempo", "[clean]")
     CHECK (peakIndex (y, 0, 48000) == 24000);
 }
 
+// The targets are computed again only after a change: a tempo and a new sample rate are changes too.
+TEST_CASE ("A new tempo or a new sample rate counts even when no setting moves", "[clean]")
+{
+    const auto echoAt = [] (bool tempo, bool rate)
+    {
+        Engine engine;
+        for (const auto& [id, value] : clean (375.0, 0.0, { { params::Id::TimeSync, 13.0 } })) // 1/8.
+            engine.setParameter (id, value);
+        std::vector<float> x (128), y (48000);
+        float* const block = x.data();
+        const auto play = [&] { engine.process (&block, 1, &block, 1, 128); };
+        engine.prepare (rate ? 96000.0 : 48000.0, 128);
+        play();
+        if (rate)
+            engine.prepare (48000.0, 128);
+        if (tempo)
+            engine.setTempo (90.0);
+        for (int n = 0; n < 48000 / 128; ++n) // the move of Time ends
+        {
+            std::fill (x.begin(), x.end(), 0.0f);
+            play();
+        }
+        for (std::size_t n = 0; n < y.size(); n += 128)
+        {
+            std::fill (x.begin(), x.end(), 0.0f);
+            x[0] = n == 0 ? 0.4f : 0.0f;
+            play();
+            std::copy (x.begin(), x.end(), y.begin() + static_cast<std::ptrdiff_t> (n));
+        }
+        return peakIndex (y, 0, 48000);
+    };
+    CHECK (echoAt (false, false) == 18000);
+    CHECK (echoAt (true, false) == 24000);
+    CHECK (echoAt (false, true) == 18000);
+}
+
 TEST_CASE ("A setting changed on the way applies from its time on", "[tools]")
 {
     auto x = impulse (96000.0, 1.0);

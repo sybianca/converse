@@ -150,6 +150,18 @@ struct SteepLowPass
             x = filters[i].process (x, c.sections[i]);
         return x;
     }
+
+    // Two channels at once: the same operations, section by section, so that one does not wait for the other.
+    static std::array<double, 2> processBoth (SteepLowPass& left, SteepLowPass& right, std::array<double, 2> x, const Coefficients& c) noexcept
+    {
+        double a = x[0], b = x[1];
+        for (std::size_t i = 0; i < left.filters.size(); ++i)
+        {
+            a = left.filters[i].process (a, c.sections[i]);
+            b = right.filters[i].process (b, c.sections[i]);
+        }
+        return { a, b };
+    }
 };
 
 // One pole, 6 dB per octave.

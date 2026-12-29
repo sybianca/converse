@@ -20,7 +20,7 @@ struct ReadPoint
 
     int whole = 0;
     bool exact = true; // on a sample: read as it is, with no loss at all
-    std::array<double, kPoints> weights {};
+    std::array<double, kPoints> weights;
 
     static ReadPoint at (double delay) noexcept
     {
@@ -29,7 +29,9 @@ struct ReadPoint
         const double fraction = delay - floor;
         p.whole = static_cast<int> (floor);
         p.exact = fraction == 0.0;
-        if (! p.exact)
+        if (p.exact)
+            p.weights.fill (0.0);
+        else
             lagrangeWeights<kPoints> (fraction, p.weights);
         return p;
     }
@@ -61,6 +63,14 @@ public:
         if (p.exact)
             return at (p.whole);
         double sum = 0.0;
+        const std::size_t newest = (head_ - static_cast<std::size_t> (p.whole - (ReadPoint::kPoints / 2 - 1))) & mask_;
+        if (newest >= ReadPoint::kPoints - 1) // the points do not straddle the end of the memory
+        {
+            const float* const s = samples_.data() + newest;
+            for (int i = 0; i < ReadPoint::kPoints; ++i)
+                sum += p.weights[static_cast<std::size_t> (i)] * static_cast<double> (s[-i]);
+            return sum;
+        }
         for (int i = 0; i < ReadPoint::kPoints; ++i)
             sum += p.weights[static_cast<std::size_t> (i)] * at (p.whole - (ReadPoint::kPoints / 2 - 1) + i);
         return sum;

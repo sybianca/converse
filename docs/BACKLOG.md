@@ -64,6 +64,9 @@ Moteur sans JUCE et rendu hors ligne. Aucun travail d’interface avant la fin d
   - La course prolongée à 3 000 ms se justifie donc, même à 120 BPM. Le défaut de 150 ms, décidé, n’a pas changé.
   - Réserve de l’utilisateur : les phrases ne suivaient pas le tempo d’origine des sons, ce qui a compliqué l’écoute. **Prochaines écoutes au tempo de chaque son**, ou à sa moitié. Side-chain mesuré, pas écouté.
 - [ ] **CNVS-22 Transitions.** Modes, Motion, Loop et Post, Stereo. *Fin : R08 sur tous les réglages, R10.*
+  - Préalable fait : moteur allégé, son identique au bit près sur Mac arm64 (705 rendus et 3 200 sessions aléatoires comparés à l’ancien moteur). Rien n’est approché : ce qui ne bouge pas n’est plus recalculé, et les deux voies de Shift avancent ensemble.
+  - Charge à 192 kHz, 75 cas (`converse-load`), ancien et nouveau moteur mesurés tour à tour : 4,96 % au pire avant, 4,22 % après. Gain de 6 à 24 % selon le cas.
+  - **À surveiller** : pendant les 60 ms d’un changement de mode, deux chaînes tourneront. Estimation, non mesurée : 5,0 % de Tape vers Digital, avec Shift, en Wide (6,3 % avant l’allègement). À mesurer dès que le fondu existe.
 - [ ] **CNVS-23 Tempo.** *Fin : règles de SPEC à 40, 120, 400 BPM, sans tempo, tempo perdu en lecture.*
 - [ ] **CNVS-24 Robustesse.** *Fin : R20 à R22, R25, de 44,1 à 192 kHz et de 1 à 2 048 échantillons. Valeurs non finies, dénormaux, réglages aléatoires pendant 10 min.*
 - [ ] **CNVS-25 Charge et veille.** *Fin : R24, pire bloc pendant une rafale de modes publié à part.*

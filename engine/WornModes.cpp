@@ -202,6 +202,7 @@ void WornShape::set (Mode mode, double wear, double wobble, double timeMs) noexc
     wear_.setTarget (wear, rampLength_);
     wobble_.setTarget (wobble, glideLength_);
     updateLengths (played ? glideLength_ : slowGlideLength_);
+    moving_ = true;
 }
 
 void WornShape::updateLengths (int glide) noexcept
@@ -298,9 +299,21 @@ void WornShape::advance (double push, double feedback, bool refresh) noexcept
     const bool over = feedback > kLightFrom && (mode_ == Mode::Tape || mode_ == Mode::Digital);
     lowsTaken_ = over ? 1.0 - std::pow (feedback / kLightFrom, -kLowsPower) : 0.0;
     flat_ = over ? std::min (1.0, (feedback - kLightFrom) / (kFlatTo - kLightFrom)) : 0.0;
-    stale_ = stale_ || wear_.moving();
-    wear_.next();
-    wobble_.next();
+    if (moving_)
+    {
+        stale_ = stale_ || wear_.moving();
+        moving_ = false;
+        const auto step = [this] (LinearRamp<double>& r)
+        {
+            r.next();
+            moving_ = moving_ || r.moving();
+        };
+        step (wear_);
+        step (wobble_);
+        for (auto& length : lengths_)
+            step (length);
+        step (lag_);
+    }
     if (stale_ && refresh)
         updateCoefficients();
 
@@ -312,9 +325,6 @@ void WornShape::advance (double push, double feedback, bool refresh) noexcept
     turn_ += kDiffuseSwingHz / rate_;
     if (turn_ >= 1.0)
         turn_ -= 1.0;
-    for (auto& length : lengths_)
-        length.next();
-    lag_.next();
 
     auto& left = sides_[0];
     if (mode_ == Mode::Bucket)
@@ -426,7 +436,7 @@ void WornChannel::reset() noexcept
     gentle_.reset();
     bare_.reset();
     rebuilt_.reset();
-    raised_ = 0.0;
+    raised_ = area_ = areaPush_ = 0.0;
     past_.fill (0.0);
     newest_ = 0;
     edges_.fill ({});
@@ -489,9 +499,13 @@ double WornChannel::tape (double x, const WornShape& s, const WornShape::Side& s
     {
         const double area = areaTaken (raised, s.push_), step = raised - raised_;
         const double middle = 0.5 * (raised + raised_);
-        // The area of the previous sample is taken again under today's push, which may have moved.
-        taken = std::abs (step) < 1e-5 ? saturate (middle, s.push_) - middle : (area - areaTaken (raised_, s.push_)) / step;
+        // The area of the previous sample is taken again when the push has moved.
+        if (areaPush_ != s.push_)
+            area_ = areaTaken (raised_, s.push_);
+        taken = std::abs (step) < 1e-5 ? saturate (middle, s.push_) - middle : (area - area_) / step;
+        area_ = area;
     }
+    areaPush_ = s.push_;
     raised_ = raised;
     x += taken - (1.0 - 1.0 / kTapeEmphasis) * deemphasis_.process (taken, s.deemphasis_);
 

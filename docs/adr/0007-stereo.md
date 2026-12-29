@@ -58,6 +58,8 @@ La perte moyenne est prise sur ces dix cas et sur onze sons de l’utilisateur d
 
 `converse-load`, meilleur de trois prises, pire cas des cinq modes et des cinq états de Motion, à 192 kHz : 4,4 % avant, 4,7 à 4,8 % après, pour 5 % permis par R24. Pire cas en Wide avec Shift ; Tape et Shift en Straight reste à 4,4 %. **Il reste 0,2 % pour le ducking, et le fondu entre deux modes n’est toujours pas compté.**
 
+Depuis, le ducking a porté le pire cas à 4,9 %, puis un allègement à son identique l’a ramené à 4,2 % : voir CNVS-22 dans [BACKLOG](../BACKLOG.md).
+
 ## Écoute
 
 `tools/render-samples.mjs stereo`, sur les sons de l’utilisateur, à l’aveugle et au casque.

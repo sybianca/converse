@@ -52,6 +52,7 @@ Engine::Engine() noexcept
 void Engine::prepare (double sampleRate, int /*maxBlockSize*/)
 {
     sampleRate_ = sampleRate;
+    changed_ = true; // ramps and delays count in samples
     rampLength_ = std::max (1, static_cast<int> (std::lround (kRampMs * sampleRate / 1000.0)));
     loop_.prepare (sampleRate, timeInfo().max);
     for (auto& dc : effectDc_)
@@ -77,15 +78,22 @@ void Engine::reset() noexcept
 
 void Engine::setParameter (params::Id id, double value) noexcept
 {
-    if (std::isfinite (value) && id < params::Id::Count)
-        values_[params::index (id)] = params::sanitise (params::info (id), value);
+    if (! std::isfinite (value) || id >= params::Id::Count)
+        return;
+    double& now = values_[params::index (id)];
+    const double wanted = params::sanitise (params::info (id), value);
+    changed_ = changed_ || wanted != now;
+    now = wanted;
 }
 
 void Engine::setTempo (double bpm) noexcept
 {
     const double usable = tempo::sanitiseBpm (bpm);
     if (tempo::tempoChanged (bpm_, usable))
+    {
         bpm_ = usable;
+        changed_ = true;
+    }
 }
 
 double Engine::timeMs() const noexcept
@@ -104,6 +112,9 @@ Engine::DuckTargets Engine::duckTargets() const noexcept
 
 void Engine::updateTargets() noexcept
 {
+    if (! changed_)
+        return;
+    changed_ = false;
     using params::Id;
     const auto share = [this] (Id id) { return parameter (id) / 100.0; };
 

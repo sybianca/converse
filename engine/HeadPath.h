@@ -126,8 +126,8 @@ public:
 private:
     const Position& behind (int steps) const noexcept
     {
-        const int size = static_cast<int> (past_.size());
-        return past_[static_cast<std::size_t> ((write_ - steps + size) % size)];
+        const int place = write_ - steps; // `steps` is never more than the size
+        return past_[static_cast<std::size_t> (place < 0 ? place + static_cast<int> (past_.size()) : place)];
     }
 
     static constexpr bool slides (Mode mode) noexcept { return mode == Mode::Bucket || mode == Mode::Tape || mode == Mode::Digital; }
