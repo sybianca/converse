@@ -60,7 +60,7 @@ double highsDb (const Values& values, const Changes& changes)
 
 // Eight jumps a second between both ends, then a sweep there and back every 2 s, one value per block. Against the
 // louder of the two held settings, or of all of them for a choice, since the sweep goes through each.
-void checkMoves (Id id, double from, double to, const Values& around = {})
+void checkMoves (Id id, double from, double to, const Values& around = {}, double margin = 3.0)
 {
     const auto& info = params::info (id);
     const std::string name { info.id };
@@ -97,7 +97,7 @@ void checkMoves (Id id, double from, double to, const Values& around = {})
             const double jumping = highsDb (at (to), jumps), sweeping = highsDb (at (to), sweep);
             // Under -70 dBFS nothing is heard of it, whatever the mode. A setting that holds more than that by itself,
             // like Shift which climbs at each pass, is judged against what it holds.
-            const double limit = std::max (-70.0, held + 3.0);
+            const double limit = std::max (-70.0, held + margin);
             std::printf ("R08 | %s %g to %g, %s, Wear %.0f | held %.1f, 8 jumps a second %.1f, sweep %.1f dBFS | %.1f\n", name.c_str(), from, to,
                          id == Id::Mode ? "all modes" : modeName (mode), worn, held, jumping, sweeping, limit);
             CAPTURE (name, mode, worn, held, jumping, sweeping);
@@ -116,6 +116,8 @@ TEST_CASE ("R08 Synced Time", "[R08][transitions]") { checkMoves (Id::TimeSync, 
 TEST_CASE ("R08 Feedback", "[R08][transitions]") { checkMoves (Id::Feedback, 0.0, 100.0); }
 TEST_CASE ("R08 Drive, lower half", "[R08][transitions]") { checkMoves (Id::Drive, 0.0, 50.0); }
 TEST_CASE ("R08 Drive, upper half", "[R08][transitions]") { checkMoves (Id::Drive, 50.0, 100.0); }
+// Accepted by the user: 3.3 dB in Tape, on the way through Drive 50 %, which alone holds more highs than both ends.
+TEST_CASE ("R08 Drive, end to end", "[R08][transitions]") { checkMoves (Id::Drive, 0.0, 100.0, {}, 3.5); }
 TEST_CASE ("R08 Wear", "[R08][transitions]") { checkWhole (Id::Wear); }
 TEST_CASE ("R08 Wobble", "[R08][transitions]") { checkWhole (Id::Wobble); }
 TEST_CASE ("R08 Low cut", "[R08][transitions]") { checkWhole (Id::LowCut); }

@@ -63,13 +63,13 @@ Moteur sans JUCE et rendu hors ligne. Aucun travail d’interface avant la fin d
 
   - La course prolongée à 3 000 ms se justifie donc, même à 120 BPM. Le défaut de 150 ms, décidé, n’a pas changé.
   - Réserve de l’utilisateur : les phrases ne suivaient pas le tempo d’origine des sons, ce qui a compliqué l’écoute. **Prochaines écoutes au tempo de chaque son**, ou à sa moitié. Side-chain mesuré, pas écouté.
-- [ ] **CNVS-22 Transitions.** Modes, Motion, Loop et Post, Stereo. *Fin : R08 sur tous les réglages, R10.*
+- [x] **CNVS-22 Transitions.** Modes, Motion, Loop et Post, Stereo. *Fin : R08 sur tous les réglages, R10.*
   - Préalable fait : moteur allégé, son identique au bit près sur Mac arm64 (705 rendus et 3 200 sessions aléatoires comparés à l’ancien moteur). Rien n’est approché : ce qui ne bouge pas n’est plus recalculé, et les deux voies de Shift avancent ensemble.
   - Charge à 192 kHz, 75 cas (`converse-load`), ancien et nouveau moteur mesurés tour à tour : 4,96 % au pire avant, 4,22 % après. Gain de 6 à 24 % selon le cas.
   - Fondu entre deux chaînes, compensation de Drive qui suit la ligne, diffuseurs toujours prêts, Pitch au retour de Wide : [ADR 0008](adr/0008-transitions.md).
-  - R10 tenu. R08 tenu sur les 33 réglages, avec une réserve : Drive de 0 à 100 % d’un coup, en Tape, dépasse de 0,3 dB. **À trancher.**
+  - R10 tenu. R08 tenu sur les 33 réglages, avec une réserve : Drive de 0 à 100 % d’un coup, en Tape, dépasse de 0,3 dB. **Accepté.**
   - Charge avec quatre changements de mode par seconde : 4,65 % au pire. En rafale sans répit : 6,1 %, à reprendre en CNVS-25.
-  - **Écoute en attente** : `tools/render-samples.mjs transitions`, cinq groupes au tempo de chaque son, dont Ping-pong et Width.
+  - Écoute à l’aveugle (`tools/render-samples.mjs transitions`) : 4 ou 5 sur 5 partout avec le nouveau moteur. Drive passe de 3 à 5. Ping-pong et Width écoutés ; Motion en Wide ne l’est toujours pas.
 - [ ] **CNVS-23 Tempo.** *Fin : règles de SPEC à 40, 120, 400 BPM, sans tempo, tempo perdu en lecture.*
 - [ ] **CNVS-24 Robustesse.** *Fin : R20 à R22, R25, de 44,1 à 192 kHz et de 1 à 2 048 échantillons. Valeurs non finies, dénormaux, réglages aléatoires pendant 10 min.*
 - [ ] **CNVS-25 Charge et veille.** *Fin : R24, pire bloc pendant une rafale de modes publié à part.*

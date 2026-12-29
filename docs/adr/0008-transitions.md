@@ -1,6 +1,6 @@
 # ADR 0008 : Transitions
 
-CNVS-22. Statut : mesuré, écoute en attente.
+CNVS-22. Statut : accepté le 29 décembre 2026, mesures et écoute.
 
 ## Décisions
 
@@ -26,7 +26,7 @@ R08 couvre les 33 réglages dans les cinq modes, à Drive et Wear 0 puis à 30 e
 - **Un réglage tenu qui dépasse déjà −70 dBFS en Clean neutre** (Pitch et Shift dans la boucle) est jugé à +3 dB, comme ailleurs.
 - **Un choix** est comparé à toutes ses valeurs, puisque le balayage les traverse. Pour Loop et Post, l’effet éteint en fait partie : de Post à Loop, on entend pendant un Time l’écho déjà écrit sans l’effet.
 - **Time synchronisé** saute de 1/8 à 1/8 pointée, soit 250 et 375 ms, comme Time dans CNVS-13.
-- **Drive** est jugé de 0 à 50, puis de 50 à 100 %. **De 0 à 100 % d’un coup, Tape à Wear 55 dépasse : +3,3 dB pour +3.** Le passage traverse Drive 50 %, qui tient à lui seul −53,9 dBFS, contre −53,5 pour les sauts et −56,8 pour le plus fort des deux extrêmes.
+- **Drive** est jugé de 0 à 50, de 50 à 100, puis de 0 à 100 %. **De 0 à 100 % d’un coup, Tape à Wear 55 dépasse : +3,3 dB pour +3. Écart accepté par l’utilisateur**, testé à +3,5 dB. Le passage traverse Drive 50 %, qui tient à lui seul −53,9 dBFS, contre −53,5 pour les sauts et −56,8 pour le plus fort des deux extrêmes.
 
 | R10, un changement toutes les 20 ms pendant 10 s | Avant | Après | Limite |
 | --- | --- | --- | --- |
@@ -48,3 +48,17 @@ Contenu de la ligne après 100 changements en 2 s : conservé à 1,1 LU près, W
 | Rafale sans répit (Tape et Digital) | **6,1 %** |
 
 R24 (5 %) est tenu avec quatre changements par seconde. Il ne l’est pas dans une rafale continue, cas que CNVS-25 publie à part.
+
+## Écoute
+
+`tools/render-samples.mjs transitions`, sur les sons de l’utilisateur, au tempo de chacun, à l’aveugle. Notes sur 5 :
+
+| Groupe | Avant | Après |
+| --- | --- | --- |
+| Cinq modes à tour de rôle, synthé | 5 | 5 |
+| Modes en rafale, basse | 5 | 5 |
+| **Drive de 0 à 100 % et retour, voix** | **3** | **5** |
+
+- Le fondu entre modes ne s’entend pas sur ces sons : les mesures le justifient, pas l’écoute. La compensation de Drive, elle, s’entend.
+- Effets de Motion enchaînés : 5 en Loop, 4 en Post, sans remarque. Straight, Wide et Ping-pong à tour de rôle : 5. Width de 0 à 200 % en Ping-pong : 5.
+- Un souffle remarqué dans le premier groupe, identique avant et après. Mesuré sur le même son, mode tenu, Wear 55 : la part au-dessus de 8 kHz est à −21 dB de l’écho en Digital, contre −43 à Wear 0 et −42 à −56 dans les autres modes. Le grain de Digital est donc la cause probable.
