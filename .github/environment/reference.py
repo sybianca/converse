@@ -108,8 +108,15 @@ def native_tools(platform, prepare):
     suffix = '.exe' if platform == 'Windows' else ''
     key = fingerprint({'platform': platform, 'arch': os.environ['RUNNER_ARCH']},
                       [HERE / 'native/prepare.py'])
-    reference('tools', key, directory, ['ccache' + suffix, 'ninja' + suffix],
-              lambda dest: run(sys.executable, HERE / 'native/prepare.py', '--output', dest), prepare)
+
+    def prepare_tools(dest):
+        # os.replace needs the same volume. Windows hosts use C: for temp and D: for checkout.
+        env = os.environ.copy()
+        env.pop('GH_TOKEN', None)
+        env['TMPDIR'] = str(dest)
+        run(sys.executable, HERE / 'native/prepare.py', '--output', dest, env=env)
+
+    reference('tools', key, directory, ['ccache' + suffix, 'ninja' + suffix], prepare_tools, prepare)
     os.environ['PATH'] = str(directory) + os.pathsep + os.environ['PATH']
     run(directory / ('ccache' + suffix), '--version')
     run(directory / ('ninja' + suffix), '--version')
