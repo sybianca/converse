@@ -130,8 +130,8 @@ struct SessionEditor::Control final : juce::Component
     struct Handler final : juce::AccessibilityHandler
     {
         Control& control;
-        Handler (Control& c, juce::AccessibilityRole role, juce::AccessibilityActions actions)
-            : AccessibilityHandler (c, role, std::move (actions),
+        Handler (Control& c, juce::AccessibilityRole handlerRole, juce::AccessibilityActions handlerActions)
+            : AccessibilityHandler (c, handlerRole, std::move (handlerActions),
                 Interfaces (std::unique_ptr<juce::AccessibilityValueInterface> (new Value (c)))), control (c) {}
         juce::AccessibleState getCurrentState() const override
         {

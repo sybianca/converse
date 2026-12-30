@@ -117,9 +117,9 @@ void Panel::knob (juce::Graphics& g, Id id, float x, float y, float w, bool big,
     const float left = big ? x : x + 42, width = big ? w : w - 45;
     const auto align = big ? centre : juce::Justification::centredLeft;
     const auto vy = y + (big ? 94 : 18);
-    text (g, juce::String::fromUTF8 (name), left, y, width, 18, big ? 14 : 13,
+    text (g, juce::String::fromUTF8 (name), left, y, width, 18, big ? 14.0f : 13.0f,
           lit ? juce::Colours::white : ink, true, align);
-    text (g, value (id), left, vy, width, big ? 20 : 18, big ? 15 : 13, ink, false, align);
+    text (g, value (id), left, vy, width, big ? 20.0f : 18.0f, big ? 15.0f : 13.0f, ink, false, align);
     add ({x, y, w, big ? 114.0f : 36.0f}, Action::dial, id);
     add ({left, vy, width, big ? 20.0f : 18.0f}, Action::value, id);
     if (id == Id::Mix) add ({x, y, w, 18}, Action::mixLock, id);

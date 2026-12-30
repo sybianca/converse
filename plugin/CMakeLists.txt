@@ -23,6 +23,10 @@ target_link_libraries(Converse PRIVATE converse_engine clap_juce_extensions juce
 include(${CMAKE_SOURCE_DIR}/cmake/ConverseClap.cmake)
 clap_juce_extensions_plugin(TARGET Converse CLAP_ID org.confine.converse CLAP_FEATURES audio-effect delay stereo mono)
 
+# Keep GCC conversion diagnostics in our code without promoting JUCE header warnings.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+  target_include_directories(Converse SYSTEM PRIVATE ${JUCE_MODULES_DIR})
+endif()
 # JUCE compiles its modules in this target too. Restrict strict warnings to our sources.
 if(MSVC)
   set(plugin_warnings /W4 /WX /utf-8)
