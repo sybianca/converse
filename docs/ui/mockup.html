@@ -193,9 +193,9 @@ const PRESETS=[
  {n:'Second-hand reel',m:2,x:0,d:'Already worn, still in time',v:{}},
  {n:'Chewed ribbon',m:2,x:1,d:'Falls apart while a filter closes in',v:{output:2.4,time:520,feedback:94,mix:50,drive:75,wear:95,wobble:85,motion_type:2,filter_type:1,filter_freq:1200,filter_res:60,motion_rate:.12,stereo:1}},
  {n:'Short memory',m:3,x:0,d:'Grain on the edges, attacks intact',v:{output:-1.5,time_sync:11,feedback:52,mix:32,drive:15,wear:35,wobble:8,low_cut:180}},
- {n:'Broken counter',m:3,x:1,d:'Rate and pitch collapse together',v:{output:-4.4,time:187,feedback:92,mix:50,drive:60,wear:90,wobble:45,motion_type:4,pitch_semi:-5,pitch_grain:22,stereo:2}},
- {n:'Soft crowd',m:4,x:0,d:'Repeats that lose their edges',v:{output:-0.4,time:480,feedback:62,mix:35,drive:10,wear:45,wobble:30,stereo:1,width:120}},
- {n:'Weather front',m:4,x:1,d:'A cloud an octave higher at each return',v:{output:-4,time:900,feedback:95,mix:50,drive:35,wear:90,wobble:70,motion_type:4,pitch_semi:12,pitch_grain:80,low_cut:120,stereo:1,width:150}}];
+ {n:'Broken counter',m:3,x:1,d:'Rate and pitch collapse together',v:{output:-5.7,time:187,feedback:92,mix:50,drive:45,wear:55,wobble:45,motion_type:4,pitch_semi:-5,pitch_grain:22,stereo:2}},
+ {n:'Soft crowd',m:4,x:0,d:'Repeats that lose their edges',v:{output:0,time:640,feedback:62,mix:35,drive:10,wear:15,wobble:15,stereo:1,width:120}},
+ {n:'Weather front',m:4,x:1,d:'A cloud of echoes shifted up one octave',v:{output:-2.7,time:900,feedback:82,mix:50,drive:35,wear:90,wobble:70,motion_type:4,pitch_semi:12,pitch_grain:80,motion_place:1,high_cut:4200,low_cut:120,stereo:1,width:150}}];
 const presetState=i=>({...init(),mode:PRESETS[i].m,...PRESETS[i].v});
 
 /* ---------- State, history, A/B ---------- */

@@ -30,7 +30,7 @@ const scenes = [
     [7, 'drums', 5, 'Distingues-tu le repliement et la chute de hauteur ?'],
     [8, 'pad', 4, 'Peux-tu encore compter les répétitions ?'],
     [8, 'phrase', 4, 'Les réponses restent-elles distinctes sur la phrase ?'],
-    [9, 'pad', 9, 'Les octaves s’empilent-elles sans sifflement ? Est-ce encore un écho ?'],
+    [9, 'pad', 9, 'L’octave reste-t-elle agréable en fin de nappe ? Est-ce encore un écho ?'],
 ];
 if (process.argv.includes('--samples')) {
     const list = JSON.parse(readFileSync('samples/listening.json', 'utf8'));
