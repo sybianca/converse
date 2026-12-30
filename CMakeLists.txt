@@ -13,6 +13,11 @@ include(cmake/ConverseWarnings.cmake)
 add_subdirectory(engine)
 add_subdirectory(tools)
 
+# Standalone CI smoke test. No Catch2, JUCE or submodules required.
+add_executable(converse_quick_smoke EXCLUDE_FROM_ALL tests/engine/QuickSmoke.cpp)
+target_link_libraries(converse_quick_smoke PRIVATE converse_engine)
+converse_enable_warnings(converse_quick_smoke)
+
 option(CONVERSE_BUILD_PLUGIN "Build the JUCE plug-in formats" ON)
 if(CONVERSE_BUILD_PLUGIN)
   add_subdirectory(libs/JUCE)

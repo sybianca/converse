@@ -228,7 +228,7 @@ Le fabricant est `Cnfp` pour les quatre. Aucun conflit dans les `CMakeLists.txt`
 | --- | --- | --- | --- | --- |
 | macOS arm64 | AU, VST3, CLAP | Oui, priorité 1 | Oui, universels `6c24760` | Oui, Live AU et VST3, REAPER AU, VST3 et CLAP |
 | macOS x86_64 | AU, VST3, CLAP | Oui, priorité 2 | Oui, universels `6c24760` | Non testé en hôte, recette reportée |
-| Windows et Linux x86_64 | VST3, CLAP | Oui, en CI | Échec sur `23bdd42`, correctifs à confirmer | Non testé |
+| Windows et Linux x86_64 | VST3, CLAP | Oui, en CI | Oui, CI verte sur `2818827` | Non testé |
 
 [Recette CNVS-51](CNVS-51-recette.md) validée globalement par l’utilisateur sur les cinq combinaisons en natif. Les essais Intel en hôte sont reportés et ne bloquent pas la clôture arm64. Sur macOS 26.6.2, les trois copies utilisateur ont été comparées aux binaires compilés et leurs signatures vérifiées. AU passe auval en arm64 et en x86_64 sous Rosetta. VST3 passe pluginval 5 et 10 en natif. En arm64, clap-validator compte 34 succès, 10 tests ignorés, aucun échec ni avertissement. Les 35 tests du processeur et de l’éditeur passent en Release natif (9 970 assertions). Les essais sous Rosetta sont à consigner séparément des essais sur matériel Intel.
 

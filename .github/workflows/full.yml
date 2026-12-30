@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+name: Full CI
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * *'
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: full-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  full:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS, os: macos-latest, preset: macos-release }
+          - { name: Linux, os: ubuntu-latest, preset: release }
+          - { name: Windows, os: windows-latest, preset: windows-release }
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 1G
+      CCACHE_COMPILERCHECK: content
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CMAKE_OBJCXX_COMPILER_LAUNCHER: ccache
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ccache ninja-build libasound2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libxi-dev xvfb
+      - name: Install macOS dependencies
+        if: runner.os == 'macOS'
+        run: brew install ninja ccache
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+      - name: Install Windows dependencies
+        if: runner.os == 'Windows'
+        run: choco install ccache -y --no-progress
+      - name: Restore compiler cache
+        uses: actions/cache/restore@v5
+        id: cache
+        with:
+          path: .ccache
+          key: compiler-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          restore-keys: |
+            compiler-v1-${{ runner.os }}-${{ runner.arch }}-
+      - name: Reset statistics
+        run: ccache --zero-stats
+      - name: Configure and build
+        if: runner.os != 'Windows'
+        run: |
+          cmake --preset ${{ matrix.preset }}
+          cmake --build --preset ${{ matrix.preset }}
+      - name: Configure and build with Ninja and MSVC
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$vs) { throw 'MSVC not found' }
+          & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          cmake --preset windows-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build --preset windows-release
+      - name: Compiler cache statistics
+        if: always()
+        run: ccache --show-stats
+      - name: Save compiler cache
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: .ccache
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: Test
+        if: runner.os != 'Linux'
+        run: ctest --preset ${{ matrix.preset }}
+      - name: Test with Xvfb
+        if: runner.os == 'Linux'
+        run: |
+          xvfb-run -a ctest --preset release
+          node --test tools/listening-page.test.mjs

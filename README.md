@@ -20,7 +20,19 @@ cmake --build --preset release
 ctest --preset release
 ```
 
-The native Release build writes VST3, CLAP and (on macOS) AU bundles to `build/release/plugin/Converse_artefacts/Release/`. It does not install them. For an existing checkout, run `git submodule update --init --recursive` first. Linux build dependencies are listed in [CI](.github/workflows/ci.yml).
+The native Release build writes VST3, CLAP and (on macOS) AU bundles to `build/release/plugin/Converse_artefacts/Release/`. It does not install them. For an existing checkout, run `git submodule update --init --recursive` first. Linux build dependencies are listed in [Full CI](.github/workflows/full.yml).
+
+### Continuous integration
+
+Pushes to main and pull requests run [quick checks](.github/workflows/ci.yml) on Linux without downloading submodules. They check SPDX headers, the listening page, stereo impulse responses for all ten factory presets and the bypass path. To run the engine check locally:
+
+```sh
+cmake -S . -B build/quick -DBUILD_TESTING=OFF -DCONVERSE_BUILD_PLUGIN=OFF
+cmake --build build/quick --target converse_quick_smoke --parallel 4
+build/quick/converse_quick_smoke
+```
+
+[Full CI](.github/workflows/full.yml) builds the plug-ins and runs all tests on macOS, Linux and Windows nightly at 03:17 UTC, on version tags (`v*`) and via Actions → Full CI → Run workflow. Run it before signing off a milestone. Each platform restores a separate ccache store for compiled objects, including JUCE. The build log reports cache hits and misses. Tests always run on a full build.
 
 For engine-only work configure with `cmake --preset release -DCONVERSE_BUILD_PLUGIN=OFF`. Set it back to `ON` to build the plug-in again.
 
