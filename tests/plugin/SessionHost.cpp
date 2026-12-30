@@ -165,14 +165,17 @@ int main (int argc, char** argv)
 {
     try
     {
-        require (argc == 2, "Usage: converse_session_host <Converse.vst3>");
+        const bool vstOnly = argc == 3 && std::string (argv[2]) == "--vst3-only";
+        require (argc == 2 || vstOnly, "Usage: converse_session_host <Converse.vst3> [--vst3-only]");
         juce::ScopedJuceInitialiser_GUI initialise;
         juce::AudioPluginFormatManager manager;
         juce::addHeadlessDefaultFormatsToManager (manager);
         auto& vst3 = findFormat (manager, "VST3");
-        auto& audioUnit = findFormat (manager, "AudioUnit");
         exercisePlugin (vst3, argv[1]);
-        exercisePlugin (audioUnit, "AudioUnit:Effects/aufx,Cnvs,Cnfp");
+       #if JUCE_MAC
+        if (! vstOnly)
+            exercisePlugin (findFormat (manager, "AudioUnit"), "AudioUnit:Effects/aufx,Cnvs,Cnfp");
+       #endif
         return 0;
     }
     catch (const std::exception& error)

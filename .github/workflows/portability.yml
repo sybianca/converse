@@ -1,10 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-name: Full CI
+name: Portability
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '17 3 * * *'
+    inputs:
+      platform:
+        description: Target platform
+        default: macOS
+        type: choice
+        options: [macOS, Linux, Windows, all]
   push:
     tags: ['v*']
 
@@ -12,22 +16,20 @@ permissions:
   contents: read
 
 concurrency:
-  group: full-${{ github.ref }}
+  group: portability-${{ github.ref }}-${{ inputs.platform }}
   cancel-in-progress: false
 
 jobs:
-  full:
+  binaries:
     name: ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 50
+    runs-on: ${{ matrix.name == 'macOS' && 'macos-latest' || matrix.name == 'Linux' && 'ubuntu-latest' || 'windows-latest' }}
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: macOS, os: macos-latest, preset: macos-release }
-          - { name: Linux, os: ubuntu-latest, preset: release }
-          - { name: Windows, os: windows-latest, preset: windows-release }
+        name: ${{ fromJSON((github.event_name == 'push' || inputs.platform == 'all') && '["macOS","Linux","Windows"]' || format('["{0}"]', inputs.platform)) }}
     env:
+      PRESET: ${{ matrix.name == 'macOS' && 'macos-release' || matrix.name == 'Linux' && 'release' || 'windows-release' }}
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_MAXSIZE: 1G
       CCACHE_COMPILERCHECK: content
@@ -39,6 +41,9 @@ jobs:
         with:
           submodules: recursive
           persist-credentials: false
+      - name: Verify pinned plug-in dependencies
+        if: runner.os == 'macOS'
+        run: cmake -DROOT="$PWD" -DPLUGIN=ON -P tests/check_third_party.cmake
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |
@@ -65,8 +70,8 @@ jobs:
       - name: Configure and build
         if: runner.os != 'Windows'
         run: |
-          cmake --preset ${{ matrix.preset }}
-          cmake --build --preset ${{ matrix.preset }}
+          cmake --preset "$PRESET" -DCONVERSE_PORTABILITY_TESTS=ON
+          cmake --build --preset "$PRESET" --target converse_portability
       - name: Configure and build with Ninja and MSVC
         if: runner.os == 'Windows'
         shell: pwsh
@@ -75,9 +80,9 @@ jobs:
           $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           if (!$vs) { throw 'MSVC not found' }
           & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
-          cmake --preset windows-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl
+          cmake --preset windows-release -DCONVERSE_PORTABILITY_TESTS=ON -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          cmake --build --preset windows-release
+          cmake --build --preset windows-release --target converse_portability
       - name: Compiler cache statistics
         if: always()
         run: ccache --show-stats
@@ -87,11 +92,12 @@ jobs:
         with:
           path: .ccache
           key: ${{ steps.cache.outputs.cache-primary-key }}
-      - name: Test
-        if: runner.os != 'Linux'
-        run: ctest --preset ${{ matrix.preset }}
-      - name: Test with Xvfb
-        if: runner.os == 'Linux'
+      - name: Exercise built plug-ins and native integration
+        shell: bash
         run: |
-          xvfb-run -a ctest --preset release
-          node --test tools/listening-page.test.mjs
+          cmd=(ctest --preset "$PRESET" -L '^portability$' --no-tests=error)
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            xvfb-run -a "${cmd[@]}"
+          else
+            "${cmd[@]}"
+          fi

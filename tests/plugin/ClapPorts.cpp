@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <clap/clap.h>
 
+#if defined (_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
 #include <dlfcn.h>
+#endif
 
 #include <cstdlib>
 #include <cstring>
@@ -31,15 +38,34 @@ void CLAP_ABI hostRequestCallback (const clap_host_t*) {}
 
 struct Library
 {
+#if defined (_WIN32)
+    explicit Library (const char* path) : handle (LoadLibraryA (path))
+    {
+        if (handle == nullptr)
+            throw std::runtime_error ("LoadLibraryA failed");
+    }
+    ~Library() { if (handle != nullptr) FreeLibrary (handle); }
+
+    void* symbol (const char* name) const
+    {
+        return reinterpret_cast<void*> (GetProcAddress (handle, name));
+    }
+
+    HMODULE handle;
+#else
     explicit Library (const char* path) : handle (dlopen (path, RTLD_NOW | RTLD_LOCAL))
     {
         if (handle == nullptr)
             throw std::runtime_error (std::string ("dlopen failed: ") + dlerror());
     }
     ~Library() { if (handle != nullptr) dlclose (handle); }
+
+    void* symbol (const char* name) const { return dlsym (handle, name); }
+
+    void* handle;
+#endif
     Library (const Library&) = delete;
     Library& operator= (const Library&) = delete;
-    void* handle;
 };
 
 struct EntrySession
@@ -313,7 +339,7 @@ std::vector<float> renderAudio (const clap_plugin_t* plugin)
 void run (const char* binaryPath, const char* bundlePath)
 {
     Library library (binaryPath);
-    const auto* entry = static_cast<const clap_plugin_entry_t*> (dlsym (library.handle, "clap_entry"));
+    const auto* entry = static_cast<const clap_plugin_entry_t*> (library.symbol ("clap_entry"));
     require (entry != nullptr, "CLAP entry symbol not found");
     EntrySession entrySession (entry, bundlePath);
 

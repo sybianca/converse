@@ -20,7 +20,7 @@ cmake --build --preset release
 ctest --preset release
 ```
 
-The native Release build writes VST3, CLAP and (on macOS) AU bundles to `build/release/plugin/Converse_artefacts/Release/`. It does not install them. For an existing checkout, run `git submodule update --init --recursive` first. Linux build dependencies are listed in [Full CI](.github/workflows/full.yml).
+The native Release build writes VST3, CLAP and (on macOS) AU bundles to `build/release/plugin/Converse_artefacts/Release/`. It does not install them. For an existing checkout, run `git submodule update --init --recursive` first. Linux build dependencies are listed in [Portability](.github/workflows/portability.yml).
 
 ### Continuous integration
 
@@ -32,7 +32,18 @@ cmake --build build/quick --target converse_quick_smoke --parallel 4
 build/quick/converse_quick_smoke
 ```
 
-[Full CI](.github/workflows/full.yml) builds the plug-ins and runs all tests on macOS, Linux and Windows nightly at 03:17 UTC, on version tags (`v*`) and via Actions → Full CI → Run workflow. Run it before signing off a milestone. Each platform restores a separate ccache store for compiled objects, including JUCE. The build log reports cache hits and misses. Tests always run on a full build.
+For milestone checks, use **Actions → Run workflow** on the relevant workflow. Both workflows also run on version tags (`v*`). Neither runs nightly or on ordinary branch pushes.
+
+- [DSP](.github/workflows/dsp.yml) runs the full engine and offline tools suite once on Linux. Only Catch2 is fetched. No JUCE or plug-in build is involved.
+- [Portability](.github/workflows/portability.yml) defaults to macOS. Select Linux, Windows or all three as needed. Version tags select all three. Each runner restores its own compiler cache, builds the plug-in binaries and tests VST3 and CLAP session recall and rendering, CLAP ports, presets and bypass. macOS also checks AU signing, processor and editor tests, and native accessibility. Live and REAPER acceptance remains manual.
+
+To reproduce the portability checks in a separate native build:
+
+```sh
+cmake -S . -B build/ports -G Ninja -DCMAKE_BUILD_TYPE=Release -DCONVERSE_PORTABILITY_TESTS=ON
+cmake --build build/ports --target converse_portability
+ctest --test-dir build/ports -L '^portability$' --no-tests=error --output-on-failure
+```
 
 For engine-only work configure with `cmake --preset release -DCONVERSE_BUILD_PLUGIN=OFF`. Set it back to `ON` to build the plug-in again.
 

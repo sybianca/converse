@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+name: DSP
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dsp-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+      - name: Fetch only the pinned test framework
+        run: git submodule update --init --depth 1 libs/Catch2
+      - name: Build without JUCE or plug-in wrappers
+        run: |
+          cmake --preset release -DCONVERSE_BUILD_PLUGIN=OFF
+          cmake --build --preset release
+      - name: Run the engine and offline tools suite once
+        run: ctest --preset release --no-tests=error
