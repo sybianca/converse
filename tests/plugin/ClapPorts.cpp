@@ -129,7 +129,7 @@ void verifyPorts (const clap_plugin_t* plugin,
 
 struct EventList
 {
-    clap_input_events_t interface { this, &getSize, &getEvent };
+    clap_input_events_t inputEvents { this, &getSize, &getEvent };
     std::vector<clap_event_param_value_t> values;
 
     static uint32_t CLAP_ABI getSize (const clap_input_events_t* list)
@@ -203,7 +203,7 @@ std::vector<clap_param_info_t> parameterInfos (const clap_plugin_t* plugin, cons
 void flush (const clap_plugin_t* plugin, const clap_plugin_params_t* params, EventList& events)
 {
     const clap_output_events_t output { nullptr, &ignoreOutputEvent };
-    params->flush (plugin, &events.interface, &output);
+    params->flush (plugin, &events.inputEvents, &output);
 }
 
 void setPlain (const clap_plugin_t* plugin, const clap_plugin_params_t* params,
@@ -321,7 +321,7 @@ std::vector<float> renderAudio (const clap_plugin_t* plugin)
         process.audio_inputs_count = 2;
         process.audio_outputs = &output;
         process.audio_outputs_count = 1;
-        process.in_events = &events.interface;
+        process.in_events = &events.inputEvents;
         process.out_events = &outgoing;
         require (plugin->process (plugin, &process) != CLAP_PROCESS_ERROR, "CLAP audio processing failed");
         samples.insert (samples.end(), outLeft.begin(), outLeft.end());
