@@ -10,6 +10,7 @@
 #include <deque>
 #include <limits>
 #include <memory>
+#include <new>
 #include <numbers>
 #include <random>
 #include <vector>
@@ -282,15 +283,19 @@ void tenMinutes (double rate)
 
 TEST_CASE ("The guard of R25 sees what is allocated on the audio thread, and nothing else", "[R25]")
 {
-    const auto take = [] { return std::make_unique<std::vector<int>> (100); };
+    // Keep the witness observable in optimized builds, even when a new-expression could be elided.
     (void) tests::takeAudioAllocations();
-    auto a = take();
+    void* volatile outside = ::operator new (100);
+    ::operator delete (outside);
     CHECK (tests::takeAudioAllocations() == 0);
     {
         const tools::AudioThread audio;
-        a = take();
+        void* volatile first = ::operator new (100);
+        void* volatile second = ::operator new (100);
+        ::operator delete (first);
+        ::operator delete (second);
     }
-    CHECK (tests::takeAudioAllocations() >= 4); // two taken, two given back
+    CHECK (tests::takeAudioAllocations() == 4); // two taken, two given back
 }
 
 TEST_CASE ("R20 R21 44.1 kHz", "[R20][R21]") { sameBlocks (44100.0); }
