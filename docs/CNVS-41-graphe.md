@@ -33,4 +33,6 @@ Premier essai sur `graph-blind.png` au réglage par défaut. Trois réponses cor
 
 Deuxième essai sur `graph-blind-2.png`, dans un autre ordre, avec les mêmes réglages pour tous les modes (Wear 78 %, Time 310 ms, Feedback 74 %). Le dessin du plugin reste inchangé. Résultat de 3/5. A (Bucket) a été identifié comme Diffuse et E (Diffuse) comme Bucket. Tape, Clean et Digital ont été reconnus.
 
-La même inversion persiste après changement de position et de réglages. Elle peut tenir à l’association des noms aux formes. La spécification associe le galet à Bucket et le nuage de points qui déborde à Diffuse. Conserver cette correspondance pour rester fidèle à la maquette. Pour un nouvel essai sans apprentissage préalable, présenter la première planche à une autre personne sans lui communiquer la clé.
+La même inversion persiste après changement de position et de réglages. Elle peut tenir à l’association des noms aux formes. La spécification associe le galet à Bucket et le nuage de points qui déborde à Diffuse. Conserver cette correspondance pour rester fidèle à la maquette.
+
+L’utilisateur accepte cette limite de reconnaissance immédiate et estime que les formes s’apprennent vite. CNVS-41 est clos avec cet écart au critère de 5/5. Les dessins restent inchangés.
