@@ -21,12 +21,5 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Check headers and listening page
-        run: |
-          cmake -DROOT="$PWD" -P tests/check_spdx.cmake
-          node --test tools/listening-page.test.mjs
-      - name: Exercise the engine, factory presets and bypass
-        run: |
-          cmake -S . -B build/quick -G Ninja -DCMAKE_CXX_FLAGS=-O1 -DBUILD_TESTING=OFF -DCONVERSE_BUILD_PLUGIN=OFF
-          cmake --build build/quick --target converse_quick_smoke --parallel 4
-          build/quick/converse_quick_smoke
+      - name: Check headers, listening page, engine, factory presets and bypass
+        run: bash tools/quick-check.sh

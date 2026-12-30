@@ -24,7 +24,7 @@ The native Release build writes VST3, CLAP and (on macOS) AU bundles to `build/r
 
 ### Continuous integration
 
-Pushes to main and pull requests run [quick checks](.github/workflows/ci.yml) on Linux without downloading submodules. They check SPDX headers, the listening page, stereo impulse responses for all ten factory presets and the bypass path. To run the engine check locally:
+Pushes to main and pull requests run [quick checks](.github/workflows/ci.yml) on Linux without downloading submodules. They check SPDX headers, the listening page, stereo impulse responses for all ten factory presets and the bypass path. Run `bash tools/quick-check.sh` from a clean checkout to reproduce the job. To run just the engine check with CMake:
 
 ```sh
 cmake -S . -B build/quick -DBUILD_TESTING=OFF -DCONVERSE_BUILD_PLUGIN=OFF
