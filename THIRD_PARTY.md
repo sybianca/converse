@@ -7,6 +7,7 @@ Every dependency, fonts included, is listed here with its version and licence.
 | Component | Version | Licence | Used in |
 | --- | --- | --- | --- |
 | [IBM Plex Sans](https://github.com/IBM/plex) | Fontsource 5.3.1, copied from Confine | OFL-1.1, Copyright IBM Corp., Reserved Font Name "Plex" | `docs/ui/mockup.html` |
+| [IBM Plex Sans](https://github.com/IBM/plex) Regular and SemiBold | Confine commit `1b2580a5e68bd11ea6a0515828615da3e3a07352` | OFL-1.1, Copyright © 2017 IBM Corp., Reserved Font Name "Plex" | `ui/fonts/IBMPlexSans-Regular.ttf`, `ui/fonts/IBMPlexSans-SemiBold.ttf`, `ui/fonts/OFL.txt` |
 | Confine: palette, knob geometry, `engine/Ducker.h` and `engine/Tempo.h` ported to JavaScript | commit `1b2580a` | AGPL-3.0-only | `docs/ui/mockup.html` |
 | Confine: `engine/ParamTable.h`, `engine/ParamTable.cpp`, `engine/Ramp.h`, `engine/Ceiling.h`, `engine/Tempo.h`, `engine/Ducker.h` | commit `1b2580a5e68bd11ea6a0515828615da3e3a07352` | AGPL-3.0-only | Same paths here, adapted |
 | Confine: `engine/Ducker.h`, `engine/Ramp.h`, to the byte | commit `1b2580a5e68bd11ea6a0515828615da3e3a07352` | AGPL-3.0-only | `tests/engine/confine/`, reference for the tests only |

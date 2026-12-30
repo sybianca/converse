@@ -1,43 +1,42 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
-
-#include <juce_audio_processors/juce_audio_processors.h>
-
-#include <memory>
-
 #include "Processor.h"
+#include "../ui/Gestures.h"
+#include "../ui/Panel.h"
 
 namespace converse
 {
-
 class SessionEditor final : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
     explicit SessionEditor (Processor&);
-    ~SessionEditor() override = default;
-
+    ~SessionEditor() override;
     void paint (juce::Graphics&) override;
-    void resized() override;
-    void timerCallback() override;
-
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    bool keyPressed (const juce::KeyPress&) override;
 private:
+    void timerCallback() override;
     void refresh();
     void choosePresetToLoad();
     void choosePresetToSave();
-
+    void activate (ui::Target);
+    void finish (bool);
+    int nearest (bool, double) const;
+    float zoom() const;
     Processor& ownerProcessor;
-    std::unique_ptr<juce::AudioProcessorEditor> parameterEditor;
-    juce::TextButton slotA { "A" }, slotB { "B" };
-    juce::TextButton undoButton { "Undo" }, redoButton { "Redo" };
-    juce::TextButton presetButton { "Factory" };
-    juce::TextButton loadButton { "Load" }, saveButton { "Save" };
-    juce::ToggleButton mixLock { "Lock Mix" };
-    juce::Label presetLabel;
+    ui::Gestures gestures;
+    ui::Panel panel;
+    ui::Target pressed;
+    ui::Id editing = ui::Id::Count;
+    double initialTime = 0;
+    int axis = 0;
+    juce::TextEditor entry;
     std::unique_ptr<juce::FileChooser> fileChooser;
-
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SessionEditor)
 };
-
 juce::AudioProcessorEditor* makeSessionEditor (Processor&);
-
-} // namespace converse
+}

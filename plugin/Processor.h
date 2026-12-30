@@ -44,6 +44,9 @@ public:
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
 
+    double displayTempo() const noexcept { return uiTempo.load (std::memory_order_relaxed); }
+    float displayReduction() const noexcept { return uiReduction.load (std::memory_order_relaxed); }
+
     void selectSlot (int);
     int activeSlot() const;
     bool undo();
@@ -89,6 +92,8 @@ private:
     static constexpr double kTailHintSeconds = 30.0;
     Parameters parameters;
     Engine engine;
+    std::atomic<double> uiTempo { tempo::kDefaultBpm };
+    std::atomic<float> uiReduction { 0.0f };
 };
 
 } // namespace converse

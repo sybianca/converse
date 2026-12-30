@@ -8,7 +8,15 @@ juce_add_plugin(Converse
   BUNDLE_ID org.confine.converse PLUGIN_MANUFACTURER_CODE Cnfp PLUGIN_CODE Cnvs
   FORMATS ${formats} VST3_CATEGORIES Fx Delay
   COPY_PLUGIN_AFTER_BUILD FALSE)
-target_sources(Converse PRIVATE Processor.cpp Parameters.cpp Session.cpp SessionEditor.cpp)
+set(editor_dir ${CMAKE_SOURCE_DIR}/ui)
+juce_add_binary_data(ConverseFonts NAMESPACE Fonts HEADER_NAME ConverseFonts.h SOURCES
+  ${editor_dir}/fonts/IBMPlexSans-Regular.ttf ${editor_dir}/fonts/IBMPlexSans-SemiBold.ttf)
+set_target_properties(ConverseFonts PROPERTIES POSITION_INDEPENDENT_CODE ON)
+set(converse_sources Processor.cpp Parameters.cpp Session.cpp SessionEditor.cpp
+  ${editor_dir}/Design.cpp ${editor_dir}/Graph.cpp ${editor_dir}/Gestures.cpp ${editor_dir}/Panel.cpp)
+target_sources(Converse PRIVATE ${converse_sources})
+target_include_directories(Converse PRIVATE ${editor_dir} ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(Converse PRIVATE ConverseFonts)
 target_compile_definitions(Converse PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
 target_link_libraries(Converse PRIVATE converse_engine clap_juce_extensions juce::juce_audio_processors
   PUBLIC juce::juce_recommended_config_flags)
@@ -21,7 +29,7 @@ if(MSVC)
 else()
   set(plugin_warnings -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Werror)
 endif()
-set_source_files_properties(Processor.cpp Parameters.cpp Session.cpp SessionEditor.cpp PROPERTIES COMPILE_OPTIONS "${plugin_warnings}")
+set_source_files_properties(${converse_sources} PROPERTIES COMPILE_OPTIONS "${plugin_warnings}")
 
 if(APPLE)
   # Local development bundles need a resource seal as well as a signed executable.

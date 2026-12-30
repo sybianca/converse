@@ -2,7 +2,7 @@
 
 A creative echo whose repeats wear out a little more at every pass. Fourth plug-in of the Confine, Contort and Convect family.
 
-**Status: early prototype.** The plug-in uses a generic editor. The first [host checks](docs/CNVS-32-retours.md) passed in Ableton Live (AU and VST3) and REAPER (AU, VST3 and CLAP) on Apple silicon.
+**Status: early prototype.** The native editor scales from 75% to 200% (right-click for zoom and bypass). Drag vertically, hold Shift for fine adjustment, double-click to reset or click a value to type it. Click Mix to lock it or the preset name to browse, load and save presets. The earlier generic editor’s [host checks](docs/CNVS-32-retours.md) passed in Ableton Live (AU and VST3) and REAPER (AU, VST3 and CLAP) on Apple silicon.
 
 ![Converse window, design mockup](docs/ui/tape.png)
 

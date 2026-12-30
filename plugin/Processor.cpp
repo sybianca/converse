@@ -54,6 +54,7 @@ void Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer
         if (const auto position = host->getPosition())
             tempoBpm = position->getBpm().orFallback (tempoBpm);
     engine.setTempo (tempoBpm);
+    uiTempo.store (tempo::sanitiseBpm (tempoBpm), std::memory_order_relaxed);
 
     // Matching main buses occupy the first channels. The optional key follows them.
     const int channels = getMainBusNumInputChannels();
@@ -61,6 +62,7 @@ void Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer
     const auto* inputs = buffer.getArrayOfReadPointers();
     engine.process (inputs, channels, buffer.getArrayOfWritePointers(), channels,
                     buffer.getNumSamples(), sideChannels > 0 ? inputs + channels : nullptr, sideChannels);
+    uiReduction.store (engine.takeDuckReductionDb(), std::memory_order_relaxed);
 }
 
 juce::AudioProcessorEditor* Processor::createEditor()

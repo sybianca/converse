@@ -52,7 +52,7 @@ if(CMAKE_NM AND NOT MSVC)
 endif()
 
 if(TARGET Converse)
-  converse_add_tests(converse_plugin_tests SOURCES plugin/ProcessorTests.cpp plugin/SessionTests.cpp plugin/FactoryTests.cpp plugin/UserPresetTests.cpp
+  converse_add_tests(converse_plugin_tests SOURCES plugin/ProcessorTests.cpp plugin/SessionTests.cpp plugin/FactoryTests.cpp plugin/UserPresetTests.cpp plugin/GestureTests.cpp plugin/EditorTests.cpp
     LIBS Converse converse_engine clap_juce_extensions)
   target_include_directories(converse_plugin_tests PRIVATE ${CMAKE_SOURCE_DIR}/plugin)
   target_include_directories(converse_plugin_tests SYSTEM PRIVATE ${JUCE_MODULES_DIR})
