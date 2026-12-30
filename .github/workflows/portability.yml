@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 concurrency:
   group: portability-${{ github.ref }}-${{ inputs.platform }}
@@ -21,83 +22,7 @@ concurrency:
 
 jobs:
   binaries:
-    name: ${{ matrix.name }}
-    runs-on: ${{ matrix.name == 'macOS' && 'macos-latest' || matrix.name == 'Linux' && 'ubuntu-latest' || 'windows-latest' }}
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        name: ${{ fromJSON((github.event_name == 'push' || inputs.platform == 'all') && '["macOS","Linux","Windows"]' || format('["{0}"]', inputs.platform)) }}
-    env:
-      PRESET: ${{ matrix.name == 'macOS' && 'macos-release' || matrix.name == 'Linux' && 'release' || 'windows-release' }}
-      CCACHE_DIR: ${{ github.workspace }}/.ccache
-      CCACHE_MAXSIZE: 1G
-      CCACHE_COMPILERCHECK: content
-      CMAKE_C_COMPILER_LAUNCHER: ccache
-      CMAKE_CXX_COMPILER_LAUNCHER: ccache
-      CMAKE_OBJCXX_COMPILER_LAUNCHER: ccache
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          submodules: recursive
-          persist-credentials: false
-      - name: Verify pinned plug-in dependencies
-        if: runner.os == 'macOS'
-        run: cmake -DROOT="$PWD" -DPLUGIN=ON -P tests/check_third_party.cmake
-      - name: Install Linux dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ccache ninja-build libasound2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libxi-dev xvfb
-      - name: Install macOS dependencies
-        if: runner.os == 'macOS'
-        run: brew install ninja ccache
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: '1'
-      - name: Install Windows dependencies
-        if: runner.os == 'Windows'
-        run: choco install ccache -y --no-progress
-      - name: Restore compiler cache
-        uses: actions/cache/restore@v5
-        id: cache
-        with:
-          path: .ccache
-          key: compiler-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
-          restore-keys: |
-            compiler-v1-${{ runner.os }}-${{ runner.arch }}-
-      - name: Reset statistics
-        run: ccache --zero-stats
-      - name: Configure and build
-        if: runner.os != 'Windows'
-        run: |
-          cmake --preset "$PRESET" -DCONVERSE_PORTABILITY_TESTS=ON
-          cmake --build --preset "$PRESET" --target converse_portability
-      - name: Configure and build with Ninja and MSVC
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-          if (!$vs) { throw 'MSVC not found' }
-          & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
-          cmake --preset windows-release -DCONVERSE_PORTABILITY_TESTS=ON -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          cmake --build --preset windows-release --target converse_portability
-      - name: Compiler cache statistics
-        if: always()
-        run: ccache --show-stats
-      - name: Save compiler cache
-        if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
-        with:
-          path: .ccache
-          key: ${{ steps.cache.outputs.cache-primary-key }}
-      - name: Exercise built plug-ins and native integration
-        shell: bash
-        run: |
-          cmd=(ctest --preset "$PRESET" -L '^portability$' --no-tests=error)
-          if [[ "$RUNNER_OS" == Linux ]]; then
-            xvfb-run -a "${cmd[@]}"
-          else
-            "${cmd[@]}"
-          fi
+    uses: ./.github/workflows/reference.yml
+    with:
+      platform: ${{ github.event_name == 'push' && 'all' || inputs.platform }}
+      prepare: false

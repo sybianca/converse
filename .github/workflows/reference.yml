@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+name: Reference jobs
+
+on:
+  workflow_call:
+    inputs:
+      platform:
+        required: true
+        type: string
+      prepare:
+        required: true
+        type: boolean
+
+# Permissions are inherited from the caller. Only Environment can publish.
+jobs:
+  binaries:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.name == 'macOS' && 'macos-26' || matrix.name == 'Linux' && 'ubuntu-26.04' || 'windows-2025-vs2026' }}
+    timeout-minutes: 25
+    concurrency:
+      group: reference-${{ inputs.prepare }}-${{ matrix.name }}-${{ github.ref }}
+      cancel-in-progress: false
+    strategy:
+      fail-fast: false
+      matrix:
+        name: ${{ fromJSON((inputs.platform == 'all') && '["macOS","Linux","Windows"]' || format('["{0}"]', inputs.platform)) }}
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 1G
+      CCACHE_COMPILERCHECK: content
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CMAKE_OBJCXX_COMPILER_LAUNCHER: ccache
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Verify pinned plug-in dependencies
+        if: inputs.prepare || runner.os == 'macOS'
+        run: cmake -DROOT="$PWD" -DPLUGIN=ON -P tests/check_third_party.cmake
+      - name: Restore compiler cache
+        uses: actions/cache/restore@v5
+        id: cache
+        with:
+          path: .ccache
+          key: compiler-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          restore-keys: |
+            compiler-v1-${{ runner.os }}-${{ runner.arch }}-
+      - name: Prepare or consume reference on Unix
+        if: runner.os != 'Windows'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/environment/reference.py ${{ inputs.prepare && 'prepare' || 'check' }}
+      - name: Prepare or consume reference with MSVC
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./.github/environment/windows.ps1 -Mode ${{ inputs.prepare && 'prepare' || 'check' }}
+      - name: Save compiler cache
+        if: inputs.prepare == false && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: .ccache
+          key: ${{ steps.cache.outputs.cache-primary-key }}

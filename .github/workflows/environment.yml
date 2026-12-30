@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+name: Environment
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Target platform
+        default: macOS
+        type: choice
+        options: [macOS, Linux, Windows, all]
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/reference.yml
+    with:
+      platform: ${{ inputs.platform }}
+      prepare: true
