@@ -106,8 +106,8 @@ Moteur sans JUCE et rendu hors ligne. Aucun travail d’interface avant la fin d
 
 - [x] **CNVS-50 Presets d’usine.** *Fin : Effect et Dry à 0 dans tous (test), écoute des dix réglages, sonie à 3 LU près hors emballement, aucun dépassement de 0 dBFS.*
   - [Mesures et séance d’écoute](CNVS-50-presets.md) · 80 rendus conformes, écart maximal de 2,89 LU hors emballement. Dix presets validés après deux tours d’écoute.
-- [ ] **CNVS-51 Recette finale** dans Live et Reaper, macOS arm64 puis Intel. *Fin : matrice prévu, compilé, validé, remplie dans ARCHITECTURE.md.*
-  - [Protocole et tableau de retour](CNVS-51-recette.md) · cinq combinaisons validées en arm64, essais Intel en hôte à confirmer.
+- [x] **CNVS-51 Recette finale** dans Live et REAPER sur macOS arm64. *Fin : matrice prévu, compilé, validé, remplie dans ARCHITECTURE.md.*
+  - [Protocole et tableau de retour](CNVS-51-recette.md) · cinq combinaisons validées en arm64, essais Intel en hôte reportés à la demande de l’utilisateur.
 
 ## Essais demandés et étapes
 

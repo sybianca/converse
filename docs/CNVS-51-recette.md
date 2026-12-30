@@ -6,7 +6,7 @@ Version installée pour cette recette — Converse 0.1.0, code `6c24760`, macOS 
 
 ## Préparation
 
-1. Relancer les hôtes en mode natif. Faire les cinq essais arm64 avant de passer à Intel. Pour essayer x86_64 sur ce Mac, quitter les hôtes, sélectionner chaque application dans le Finder, ouvrir Lire les informations (⌘I) et cocher « Ouvrir avec Rosetta ». Relancer et vérifier la colonne Type du Moniteur d’activité (Intel). Rejouer les projets en vérifiant le routage et les deux mémoires avant modification. Quitter et rétablir les options initiales. Distinguer Rosetta d’un vrai Mac Intel dans les retours.
+1. Relancer les hôtes en mode natif. Faire les cinq essais arm64. La suite de ce point concerne uniquement la recette Intel reportée. Pour essayer x86_64 sur ce Mac, quitter les hôtes, sélectionner chaque application dans le Finder, ouvrir Lire les informations (⌘I) et cocher « Ouvrir avec Rosetta ». Relancer et vérifier la colonne Type du Moniteur d’activité (Intel). Rejouer les projets en vérifiant le routage et les deux mémoires avant modification. Quitter et rétablir les options initiales. Distinguer Rosetta d’un vrai Mac Intel dans les retours.
 2. Le kit local est dans `build/renders/cnvs-51/`. Il reprend les WAV, le preset et le projet témoin de CNVS-32. Pour les régénérer, lancer `python3 tools/host-check.py` et utiliser `build/renders/cnvs-32/`.
 3. Créer une session distincte pour chaque couple, avec une seule instance de Converse sur MAIN. Importer les WAV alignés à 0, lecture en boucle de 0 à 8 s, tempo 120 BPM, 48 kHz, pistes à 0 dB et centrées, sans traitement additionnel. Garder KEY inaudible au master.
 4. Partir à faible volume. Dans Live, désactiver Warp, régler KEY sur Sends Only et couper ses départs ordinaires. Sur MAIN, sélectionner KEY / Pre FX comme entrée de sidechain dans le périphérique.
@@ -28,12 +28,12 @@ Un passage est validé si les cinq contrôles donnent les résultats attendus, s
 
 ## Résultats en hôte
 
-L’utilisateur confirme que tous les tests sont verts. Ce retour global couvre la série native demandée en premier, sans relevé chiffré de latence. Le passage sous Rosetta ou sur Mac Intel reste à confirmer.
+L’utilisateur confirme que tous les tests sont verts. Ce retour global couvre la série native demandée en premier, sans relevé chiffré de latence. L’utilisateur a testé uniquement en natif. La recette Intel en hôte est reportée et ne conditionne pas la clôture de CNVS-51.
 
 | Hôte | Format | Apple Silicon | Intel |
 | --- | --- | --- | --- |
-| Live 11.3.43 | AU | OK | À confirmer |
-| Live 11.3.43 | VST3 | OK | À confirmer |
-| REAPER 7.86 | AU | OK | À confirmer |
-| REAPER 7.86 | VST3 | OK | À confirmer |
-| REAPER 7.86 | CLAP | OK | À confirmer |
+| Live 11.3.43 | AU | OK | Reporté |
+| Live 11.3.43 | VST3 | OK | Reporté |
+| REAPER 7.86 | AU | OK | Reporté |
+| REAPER 7.86 | VST3 | OK | Reporté |
+| REAPER 7.86 | CLAP | OK | Reporté |
