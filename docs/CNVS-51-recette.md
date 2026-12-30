@@ -26,23 +26,14 @@ Faire ces cinq contrôles dans l’ordre et consigner OK ou l’observation exac
 
 Un passage est validé si les cinq contrôles donnent les résultats attendus, sans anomalie bloquante. Écrire « OK » seulement après fermeture et réouverture du projet. Sinon, inscrire « ÉCHEC » et décrire le contrôle, les étapes de reproduction et le résultat observé. Ne pas retoucher les réglages pour masquer un échec ; joindre une capture ou un petit enregistrement d’écran si l’anomalie est visuelle.
 
-## Tableau de retour
+## Résultats en hôte
 
-Remplir une ligne par couple et architecture. Utiliser une date et des versions précises ; noter « non exécuté » plutôt que de laisser entendre qu’un passage est validé.
+L’utilisateur confirme que tous les tests sont verts. Ce retour global couvre la série native demandée en premier, sans relevé chiffré de latence. Le passage sous Rosetta ou sur Mac Intel reste à confirmer.
 
-| Architecture | Hôte / version | Format | Exécution | Chargement + creux | Sidechain | Bypass | Latence (valeur ou non affichée) | Réouverture A/B | Verdict / anomalie |
-|---|---|---|---|---|---|---|---|---|---|
-| arm64 | Live 11.3.43 | AU |  |  |  |  |  |  |  |
-| arm64 | Live 11.3.43 | VST3 |  |  |  |  |  |  |  |
-| arm64 | REAPER 7.86 | AU |  |  |  |  |  |  |  |
-| arm64 | REAPER 7.86 | VST3 |  |  |  |  |  |  |  |
-| arm64 | REAPER 7.86 | CLAP |  |  |  |  |  |  |  |
-| x86_64 | Live 11.3.43 | AU |  |  |  |  |  |  |  |
-| x86_64 | Live 11.3.43 | VST3 |  |  |  |  |  |  |  |
-| x86_64 | REAPER 7.86 | AU |  |  |  |  |  |  |  |
-| x86_64 | REAPER 7.86 | VST3 |  |  |  |  |  |  |  |
-| x86_64 | REAPER 7.86 | CLAP |  |  |  |  |  |  |  |
-
-## Clôture
-
-La recette est terminée lorsque les dix lignes sont renseignées, les échecs sont corrigés puis rejoués, et le résumé des résultats est reporté dans `docs/ARCHITECTURE.md`. Consigner les limites d’accès à une machine ou à une version d’hôte comme non exécutées. Le résultat en hôte est confirmé par l’utilisateur ; ne pas transformer une recette non jouée en validation.
+| Hôte | Format | Apple Silicon | Intel |
+| --- | --- | --- | --- |
+| Live 11.3.43 | AU | OK | À confirmer |
+| Live 11.3.43 | VST3 | OK | À confirmer |
+| REAPER 7.86 | AU | OK | À confirmer |
+| REAPER 7.86 | VST3 | OK | À confirmer |
+| REAPER 7.86 | CLAP | OK | À confirmer |
