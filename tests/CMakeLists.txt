@@ -102,3 +102,6 @@ if(TARGET Converse AND APPLE)
   add_custom_command(TARGET converse_voiceover POST_BUILD
     COMMAND /usr/bin/codesign --force --sign - "$<TARGET_BUNDLE_DIR:converse_voiceover>" VERBATIM)
 endif()
+
+converse_add_tests(converse_factory_levels SOURCES plugin/FactoryLevels.cpp
+  LIBS converse_render_core converse_sources converse_loudness)

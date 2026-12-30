@@ -32,3 +32,7 @@ target_link_libraries(converse-load PRIVATE converse_engine converse_sources)
 foreach(tool converse-load converse-render converse-sources converse-match converse-interp-bench)
   converse_enable_warnings(${tool})
 endforeach()
+
+add_executable(converse-factory-render FactoryRender.cpp)
+target_link_libraries(converse-factory-render PRIVATE converse_render_core converse_loudness)
+converse_enable_warnings(converse-factory-render)

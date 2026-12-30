@@ -131,15 +131,15 @@ Mêmes valeurs dans la maquette. Les réglages non cités sont à leur défaut, 
 | Mode | Nom | Réglages | Source et point d’écoute |
 | --- | --- | --- | --- |
 | Clean | Plain reply | 1/8., Feedback 45, Mix 30, Drive 0, Wear 12, Wobble 0 | Phrase de synthé. Les répétitions restent-elles le témoin neutre des autres modes ? |
-| Clean | Thin air | 140 ms, Feedback 97, Mix 50, Drive 45, Wear 85, Wobble 40, Shift +28 Hz en Loop, Ping-pong | Caisse claire. La spirale devient-elle un son nouveau avant de s’éteindre ? |
-| Bucket | Dim corridor | 310 ms, Feedback 58, Drive 25, Wear 40, Wobble 20 | Phrase. L’écho reste-t-il derrière sans disparaître ? |
-| Bucket | Runaway clock | 460 ms, Feedback 104, Mix 50, Drive 70, Wear 80, Wobble 55, Low cut 140 Hz | Caisse claire. Jouer l’emballement, puis Feedback à 0 : le calme revient-il en un passage ? |
+| Clean | Thin air | 140 ms, Feedback 97, Mix 50, Drive 45, Wear 85, Wobble 40, Shift +28 Hz en Loop, Ping-pong, Output −5,9 dB | Caisse claire. La spirale devient-elle un son nouveau avant de s’éteindre ? |
+| Bucket | Dim corridor | 310 ms, Feedback 58, Drive 25, Wear 40, Wobble 20, Output −0,6 dB | Phrase. L’écho reste-t-il derrière sans disparaître ? |
+| Bucket | Runaway clock | 460 ms, Feedback 104, Mix 50, Drive 70, Wear 80, Wobble 55, Low cut 140 Hz, Output −1 dB | Caisse claire. Jouer l’emballement, puis Feedback à 0 : le calme revient-il en un passage ? |
 | Tape | Second-hand reel | Valeurs par défaut | Nappe. Tourner Time : entend-on l’inertie de la bande ? |
-| Tape | Chewed ribbon | 520 ms, Feedback 94, Mix 50, Drive 75, Wear 95, Wobble 85, Filter BP 1 200 Hz, résonance 60, 0,12 Hz en Loop, Wide | Phrase. La cinquième répétition est-elle méconnaissable et encore musicale ? |
-| Digital | Short memory | 1/8, Feedback 52, Mix 32, Drive 15, Wear 35, Wobble 8, Low cut 180 Hz | Batterie. Les attaques du direct restent-elles lisibles ? |
-| Digital | Broken counter | 187 ms, Feedback 92, Mix 50, Drive 60, Wear 90, Wobble 45, Pitch −5, grain 22 ms en Loop, Ping-pong | Batterie. Le repliement et la chute de hauteur se distinguent-ils ? |
-| Diffuse | Soft crowd | 480 ms, Feedback 62, Drive 10, Wear 45, Wobble 30, Wide, Width 120 | Nappe et phrase. Compte-t-on encore les répétitions ? |
-| Diffuse | Weather front | 900 ms, Feedback 95, Mix 50, Drive 35, Wear 90, Wobble 70, Pitch +12, grain 80 ms en Loop, Low cut 120 Hz, Wide, Width 150 | Nappe. L’octave s’empile-t-elle sans sifflement ? Est-ce encore un écho ? |
+| Tape | Chewed ribbon | 520 ms, Feedback 94, Mix 50, Drive 75, Wear 95, Wobble 85, Filter BP 1 200 Hz, résonance 60, 0,12 Hz en Loop, Wide, Output +2,4 dB | Phrase. La cinquième répétition est-elle méconnaissable et encore musicale ? |
+| Digital | Short memory | 1/8, Feedback 52, Mix 32, Drive 15, Wear 35, Wobble 8, Low cut 180 Hz, Output −1,5 dB | Batterie. Les attaques du direct restent-elles lisibles ? |
+| Digital | Broken counter | 187 ms, Feedback 92, Mix 50, Drive 60, Wear 90, Wobble 45, Pitch −5, grain 22 ms en Loop, Ping-pong, Output −4,4 dB | Batterie. Le repliement et la chute de hauteur se distinguent-ils ? |
+| Diffuse | Soft crowd | 480 ms, Feedback 62, Drive 10, Wear 45, Wobble 30, Wide, Width 120, Output −0,4 dB | Nappe et phrase. Compte-t-on encore les répétitions ? |
+| Diffuse | Weather front | 900 ms, Feedback 95, Mix 50, Drive 35, Wear 90, Wobble 70, Pitch +12, grain 80 ms en Loop, Low cut 120 Hz, Wide, Width 150, Output −4 dB | Nappe. L’octave s’empile-t-elle sans sifflement ? Est-ce encore un écho ? |
 
 ## Exigences mesurables
 

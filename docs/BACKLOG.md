@@ -105,6 +105,7 @@ Moteur sans JUCE et rendu hors ligne. Aucun travail d’interface avant la fin d
 ## J5. Presets et diffusion
 
 - [ ] **CNVS-50 Presets d’usine.** *Fin : Effect et Dry à 0 dans tous (test), écoute des dix réglages, sonie à 3 LU près hors emballement, aucun dépassement de 0 dBFS.*
+  - [Mesures et séance d’écoute](CNVS-50-presets.md) · 80 rendus conformes, écart maximal de 2,89 LU hors emballement. Avis d’écoute en attente.
 - [ ] **CNVS-51 Recette finale** dans Live et Reaper, macOS arm64 puis Intel. *Fin : matrice prévu, compilé, validé, remplie dans ARCHITECTURE.md.*
 
 ## Essais demandés et étapes

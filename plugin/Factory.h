@@ -67,6 +67,15 @@ inline constexpr std::array<FactoryPreset, 10> factoryPresets = []
     put (7, Id::Time, 187); put (7, Id::Feedback, 92); put (7, Id::Mix, 50); put (7, Id::Drive, 60); put (7, Id::Wear, 90); put (7, Id::Wobble, 45); put (7, Id::MotionType, 4); put (7, Id::PitchSemi, -5); put (7, Id::PitchGrain, 22); put (7, Id::Stereo, 2);
     put (8, Id::Time, 480); put (8, Id::Feedback, 62); put (8, Id::Drive, 10); put (8, Id::Wear, 45); put (8, Id::Wobble, 30); put (8, Id::Stereo, 1); put (8, Id::Width, 120);
     put (9, Id::Time, 900); put (9, Id::Feedback, 95); put (9, Id::Mix, 50); put (9, Id::Drive, 35); put (9, Id::Wear, 90); put (9, Id::Wobble, 70); put (9, Id::MotionType, 4); put (9, Id::PitchSemi, 12); put (9, Id::PitchGrain, 80); put (9, Id::LowCut, 120); put (9, Id::Stereo, 1); put (9, Id::Width, 150);
+    // Output trims from the four-source factory listening test (CNVS-50).
+    put (1, Id::Output, -5.9f);
+    put (2, Id::Output, -0.6f);
+    put (3, Id::Output, -1.0f);
+    put (5, Id::Output, 2.4f);
+    put (6, Id::Output, -1.5f);
+    put (7, Id::Output, -4.4f);
+    put (8, Id::Output, -0.4f);
+    put (9, Id::Output, -4.0f);
     return presets;
 }();
 

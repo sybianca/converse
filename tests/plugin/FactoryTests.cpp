@@ -4,6 +4,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
+
 TEST_CASE ("Each listening preset restores all 33 settings as one edit", "[plugin][factory]")
 {
     juce::ScopedJuceInitialiser_GUI initialise;
@@ -17,6 +19,14 @@ TEST_CASE ("Each listening preset restores all 33 settings as one edit", "[plugi
         // Deliberately dirty every parameter, including ducking and bypass.
         for (auto* p : processor.getParameters())
             p->setValueNotifyingHost (1.0f);
+        constexpr std::array duckParameters { params::Id::Duck, params::Id::DuckDry };
+        for (const auto id : duckParameters)
+        {
+            auto* p = dynamic_cast<juce::RangedAudioParameter*> (
+                processor.getParameters()[static_cast<int> (params::index (id))]);
+            REQUIRE (p != nullptr);
+            CHECK (p->convertFrom0to1 (p->getValue()) > 0.0f);
+        }
         REQUIRE (processor.loadFactory (static_cast<int> (n)));
         CHECK (processor.presetName() == preset.name.data());
         for (std::size_t i = 0; i < params::kCount; ++i)
@@ -26,8 +36,13 @@ TEST_CASE ("Each listening preset restores all 33 settings as one edit", "[plugi
             auto* p = dynamic_cast<juce::RangedAudioParameter*> (processor.getParameters()[static_cast<int> (i)]);
             REQUIRE (p != nullptr);
             REQUIRE (p->paramID == info.id.data());
-            if (info.id == "duck" || info.id == "duck_dry" || info.id == "bypass")
+            if (info.id == "duck" || info.id == "duck_dry")
+            {
                 REQUIRE (preset.values[i] == 0.0f);
+                CHECK (p->convertFrom0to1 (p->getValue()) == 0.0f);
+                continue;
+            }
+            if (info.id == "bypass") REQUIRE (preset.values[i] == 0.0f);
             const auto value = info.id == "bypass" ? 1.0f : preset.values[i];
             // Round once through the actual float range used by the host.
             const auto expected = p->convertFrom0to1 (p->convertTo0to1 (value));
