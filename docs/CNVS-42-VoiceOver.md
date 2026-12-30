@@ -9,6 +9,10 @@ L’objectif est de régler Converse sans souris et sans avoir besoin de regarde
 3. Parcourir les éléments avec **VO + →** et **VO + ←**. Si la voix s’arrête sur un groupe, entrer avec **VO + Maj + ↓** et ressortir avec **VO + Maj + ↑**. Utiliser **VO + Espace** pour activer un bouton. [Commandes d’interaction, Apple](https://support.apple.com/fr-fr/guide/voiceover/cpvokys07/mac).
 4. Pour les touches propres à Converse, placer le focus clavier avec Tab ou Maj + Tab, puis relâcher VO. Si VoiceOver intercepte les flèches seules, désactiver la navigation rapide par flèches pendant ce contrôle. [Navigation rapide, Apple](https://support.apple.com/fr-fr/guide/voiceover/vo27943/mac).
 
+## Vérification de la langue
+
+Après une mise à jour, quitter complètement l’application avec Commande + Q puis la rouvrir. Sur un Mac en français, écouter le rôle de « Time » et celui de « Mix lock ». Les noms de paramètres restent en anglais. Les mots français ajoutés par macOS doivent être prononcés avec une voix française. Le mode `--check` indique la langue choisie pour la fenêtre de test, sans contrôler la voix effectivement utilisée.
+
 ## Parcours en cinq minutes
 
 | Étape | Action sans souris | Résultat à écouter ou vérifier |

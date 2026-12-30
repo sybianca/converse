@@ -83,6 +83,14 @@ endif()
 
 if(TARGET Converse AND APPLE)
   add_executable(converse_voiceover MACOSX_BUNDLE EXCLUDE_FROM_ALL plugin/VoiceOverHost.cpp)
+  # Let macOS choose the user's language for native roles and system prompts.
+  # The editor's parameter names remain identical to those in the DAW.
+  foreach(lang en fr)
+    set(strings "plugin/${lang}.lproj/InfoPlist.strings")
+    target_sources(converse_voiceover PRIVATE "${strings}")
+    set_property(TARGET converse_voiceover APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${strings}")
+    set_source_files_properties("${strings}" PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/${lang}.lproj")
+  endforeach()
   set_target_properties(converse_voiceover PROPERTIES OUTPUT_NAME "Converse VoiceOver"
     MACOSX_BUNDLE_GUI_IDENTIFIER "org.confine.converse.voiceover"
     MACOSX_BUNDLE_BUNDLE_NAME "Converse VoiceOver")

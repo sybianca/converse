@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // A silent macOS test window for the real editor, independent of host keyboard shortcuts.
 #include "Processor.h"
+#include <CoreFoundation/CoreFoundation.h>
+#include <iostream>
 
 namespace
 {
@@ -36,6 +38,12 @@ public:
         if (args.contains ("--check"))
             juce::Timer::callAfterDelay (400, [this]
             {
+                const auto available = CFBundleCopyBundleLocalizations (CFBundleGetMainBundle());
+                const auto preferred = CFBundleCopyPreferredLocalizationsFromArray (available);
+                const auto language = juce::String::fromCFString (static_cast<CFStringRef> (CFArrayGetValueAtIndex (preferred, 0)));
+                std::cout << "VoiceOver host language: " << language << '\n';
+                CFRelease (preferred);
+                CFRelease (available);
                 auto* handler = window->getContentComponent()->getAccessibilityHandler();
                 setApplicationReturnValue (handler != nullptr && handler->getChildren().size() > 25 ? 0 : 1);
                 quit();
