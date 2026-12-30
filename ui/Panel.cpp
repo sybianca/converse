@@ -196,6 +196,7 @@ void Panel::modes (juce::Graphics& g)
 void Panel::header (juce::Graphics& g)
 {
     text (g, "Converse", 24, 0, 170, 48, 17, white, true);
+    add ({16, 5, 112, 38}, Action::settings);
     box (g, {380,8,240,32}, 4, dark, line);
     text (g, title + (modified ? " *" : ""), 387, 8, 226, 32, 14, white, false, centre);
     add ({380,8,240,32}, Action::browser);

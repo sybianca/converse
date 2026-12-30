@@ -7,7 +7,7 @@ namespace converse::ui
 using Id = params::Id;
 using Rect = juce::Rectangle<float>;
 enum class Action { none, dial, value, choice, sync, mixLock, handle, browser, previous, next,
-                    undo, redo, slot, preset, load, save, meter, bypass };
+                    undo, redo, slot, preset, load, save, meter, bypass, settings };
 struct Target
 {
     Action action = Action::none;

@@ -100,6 +100,7 @@ Moteur sans JUCE et rendu hors ligne. Aucun travail d’interface avant la fin d
 - [x] **CNVS-41 La conversation.** Même estimation du gain de boucle que le moteur. *Fin : comparaison avec les captures, cinq modes reconnus par une personne qui ne lit pas leur nom, 30 images par seconde sans charge du thread audio.*
   - [Calcul, comparaison et planche anonyme](CNVS-41-graphe.md). Deux essais humains à 3/5. Bucket et Diffuse intervertis dans les deux cas. Critère de reconnaissance immédiate non atteint, écart accepté par l’utilisateur.
 - [ ] **CNVS-42 Accessibilité.** *Fin : parcours complet au clavier, VoiceOver essayé par l’utilisateur.*
+  - Parcours clavier et contrôles natifs implémentés. [Protocole VoiceOver](CNVS-42-VoiceOver.md) en attente du retour utilisateur.
 
 ## J5. Presets et diffusion
 

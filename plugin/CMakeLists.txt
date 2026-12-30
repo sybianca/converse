@@ -7,7 +7,7 @@ juce_add_plugin(Converse
   COMPANY_NAME "Confine Project" PRODUCT_NAME Converse
   BUNDLE_ID org.confine.converse PLUGIN_MANUFACTURER_CODE Cnfp PLUGIN_CODE Cnvs
   FORMATS ${formats} VST3_CATEGORIES Fx Delay
-  COPY_PLUGIN_AFTER_BUILD FALSE)
+  EDITOR_WANTS_KEYBOARD_FOCUS TRUE COPY_PLUGIN_AFTER_BUILD FALSE)
 set(editor_dir ${CMAKE_SOURCE_DIR}/ui)
 juce_add_binary_data(ConverseFonts NAMESPACE Fonts HEADER_NAME ConverseFonts.h SOURCES
   ${editor_dir}/fonts/IBMPlexSans-Regular.ttf ${editor_dir}/fonts/IBMPlexSans-SemiBold.ttf)

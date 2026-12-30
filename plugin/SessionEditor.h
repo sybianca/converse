@@ -21,6 +21,9 @@ public:
     bool keyPressed (const juce::KeyPress&) override;
 private:
     void timerCallback() override;
+    struct Control;
+    void syncControls();
+    void showSettings();
     void refresh();
     void choosePresetToLoad();
     void choosePresetToSave();
@@ -35,6 +38,7 @@ private:
     ui::Id editing = ui::Id::Count;
     double initialTime = 0;
     int axis = 0;
+    std::vector<std::unique_ptr<Control>> controls;
     juce::TextEditor entry;
     std::unique_ptr<juce::FileChooser> fileChooser;
 };

@@ -53,7 +53,7 @@ endif()
 
 if(TARGET Converse)
   converse_add_tests(converse_plugin_tests SOURCES plugin/ProcessorTests.cpp plugin/SessionTests.cpp plugin/FactoryTests.cpp plugin/UserPresetTests.cpp plugin/GestureTests.cpp plugin/EditorTests.cpp
-      plugin/GraphTests.cpp plugin/LoopEstimateTests.cpp plugin/GraphScenes.cpp
+      plugin/GraphTests.cpp plugin/LoopEstimateTests.cpp plugin/GraphScenes.cpp plugin/AccessibilityTests.cpp
     LIBS Converse converse_engine clap_juce_extensions)
   target_include_directories(converse_plugin_tests PRIVATE ${CMAKE_SOURCE_DIR}/plugin)
   target_include_directories(converse_plugin_tests SYSTEM PRIVATE ${JUCE_MODULES_DIR})
@@ -79,4 +79,18 @@ if(TARGET Converse AND APPLE)
   target_link_libraries(converse_session_host PRIVATE converse_engine juce::juce_audio_processors_headless)
   target_compile_definitions(converse_session_host PRIVATE JUCE_PLUGINHOST_AU=1 JUCE_PLUGINHOST_VST3=1
     JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0)
+endif()
+
+if(TARGET Converse AND APPLE)
+  add_executable(converse_voiceover MACOSX_BUNDLE EXCLUDE_FROM_ALL plugin/VoiceOverHost.cpp)
+  set_target_properties(converse_voiceover PROPERTIES OUTPUT_NAME "Converse VoiceOver"
+    MACOSX_BUNDLE_GUI_IDENTIFIER "org.confine.converse.voiceover"
+    MACOSX_BUNDLE_BUNDLE_NAME "Converse VoiceOver")
+  target_include_directories(converse_voiceover PRIVATE ${CMAKE_SOURCE_DIR}/plugin)
+  target_include_directories(converse_voiceover SYSTEM PRIVATE ${JUCE_MODULES_DIR})
+  target_compile_definitions(converse_voiceover PRIVATE JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1)
+  target_link_libraries(converse_voiceover PRIVATE Converse converse_engine clap_juce_extensions)
+  converse_enable_warnings(converse_voiceover)
+  add_custom_command(TARGET converse_voiceover POST_BUILD
+    COMMAND /usr/bin/codesign --force --sign - "$<TARGET_BUNDLE_DIR:converse_voiceover>" VERBATIM)
 endif()

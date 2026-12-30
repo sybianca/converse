@@ -1,32 +1,248 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "SessionEditor.h"
 #include "Factory.h"
+#include "../ui/Navigation.h"
 
 namespace converse
 {
 using ui::Id;
 using ui::Action;
 
+// The panel paints the controls. Persistent child components expose the same
+// hit regions to JUCE's native focus traverser and accessibility bridge.
+struct SessionEditor::Control final : juce::Component
+{
+    SessionEditor& editor;
+    ui::Target target;
+    juce::String lastValue;
+
+    Control (SessionEditor& e, ui::Target t) : editor (e), target (t)
+    {
+        setWantsKeyboardFocus (t.action != Action::meter);
+        setMouseCursor (t.action == Action::dial ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::PointingHandCursor);
+        setTitle (ui::accessibleName (t));
+        if (t.action == Action::dial)
+            setHelpText ("Use arrows to adjust, Shift for fine steps, Return to type a value.");
+        if (t.action == Action::choice) setHelpText ("Use arrows to select an option.");
+        if (t.action == Action::handle) setHelpText ("Left and right adjust time. Up and down adjust feedback.");
+    }
+
+    // Native hit testing must find these children too. Forward pointer events
+    // in panel coordinates so the same gestures work at every zoom level.
+    void mouseDown (const juce::MouseEvent& e) override { editor.mouseDown (e.getEventRelativeTo (&editor)); }
+    void mouseUp (const juce::MouseEvent& e) override { editor.mouseUp (e.getEventRelativeTo (&editor)); }
+    void mouseDrag (const juce::MouseEvent& e) override { editor.mouseDrag (e.getEventRelativeTo (&editor)); }
+    void mouseEnter (const juce::MouseEvent& e) override { editor.mouseMove (e.getEventRelativeTo (&editor)); }
+    void mouseMove (const juce::MouseEvent& e) override { editor.mouseMove (e.getEventRelativeTo (&editor)); }
+    void mouseExit (const juce::MouseEvent& e) override { editor.mouseExit (e.getEventRelativeTo (&editor)); }
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override
+    {
+        editor.mouseWheelMove (e.getEventRelativeTo (&editor), w);
+    }
+
+    bool adjustable() const { return target.action == Action::dial || target.action == Action::choice; }
+    bool checkable() const { return target.action == Action::sync || target.action == Action::mixLock || target.action == Action::slot; }
+    bool checked() const
+    {
+        if (target.action == Action::slot) return editor.panel.slot == target.option;
+        if (target.action == Action::mixLock) return editor.panel.locked;
+        return editor.panel.choice (target.id == Id::Time ? Id::TimeSync : Id::MotionSync) != 0;
+    }
+    void focusGained (FocusChangeType) override
+    {
+        editor.panel.hot = editor.panel.focus = target;
+        editor.repaint();
+    }
+    void focusLost (FocusChangeType) override
+    {
+        if (ui::sameControl (editor.panel.focus, target))
+        {
+            editor.panel.focus = {};
+            editor.panel.hot = {};
+            editor.repaint();
+        }
+    }
+
+    void press()
+    {
+        if (! isEnabled() || ! isVisible()) return;
+        if (isShowing()) grabKeyboardFocus();
+        editor.gestures.end();
+        if (target.action == Action::choice)
+        {
+            const auto count = static_cast<int> (params::info (target.id).choices.size());
+            editor.gestures.set (target.id, (editor.panel.choice (target.id) + 1) % count);
+            editor.repaint();
+        }
+        else editor.activate (target);
+    }
+
+    struct Value final : juce::AccessibilityValueInterface
+    {
+        Control& control;
+        explicit Value (Control& c) : control (c) {}
+        bool isReadOnly() const override { return ! control.adjustable(); }
+        Id parameter() const
+        {
+            const auto id = control.target.id;
+            const auto sync = id == Id::Time ? Id::TimeSync : id == Id::MotionRate ? Id::MotionSync : Id::Count;
+            return sync != Id::Count && control.editor.panel.choice (sync) ? sync : id;
+        }
+        juce::String getCurrentValueAsString() const override
+        {
+            return ui::accessibleValue (control.editor.panel, control.target);
+        }
+        double getCurrentValue() const override
+        {
+            if (isReadOnly()) return 0;
+            const auto id = parameter();
+            const auto x = control.editor.panel.m.get (id);
+            return params::info (id).kind == params::Kind::Float ? params::toNormalized (params::info (id), x) : x;
+        }
+        AccessibleValueRange getRange() const override
+        {
+            if (isReadOnly()) return {};
+            const auto id = parameter();
+            const auto& info = params::info (id);
+            if (info.kind == params::Kind::Float) return { { 0, 1 }, .005 };
+            return { { id == control.target.id ? info.min : 1., info.max }, 1 };
+        }
+        void setValue (double x) override
+        {
+            if (isReadOnly() || ! std::isfinite (x) || ! control.isVisible()) return;
+            const auto id = parameter();
+            const auto& info = params::info (id);
+            const auto range = getRange();
+            x = std::clamp (x, range.getMinimumValue(), range.getMaximumValue());
+            control.editor.gestures.set (id, info.kind == params::Kind::Float ? params::fromNormalized (info, x) : x);
+            control.editor.repaint();
+        }
+        void setValueAsString (const juce::String& text) override
+        {
+            if (! isReadOnly() && control.isVisible())
+            {
+                control.editor.gestures.enter (control.target.id, text);
+                control.editor.repaint();
+            }
+        }
+    };
+
+    struct Handler final : juce::AccessibilityHandler
+    {
+        Control& control;
+        Handler (Control& c, juce::AccessibilityRole role, juce::AccessibilityActions actions)
+            : AccessibilityHandler (c, role, std::move (actions),
+                Interfaces (std::unique_ptr<juce::AccessibilityValueInterface> (new Value (c)))), control (c) {}
+        juce::AccessibleState getCurrentState() const override
+        {
+            auto state = AccessibilityHandler::getCurrentState();
+            if (control.checkable())
+            {
+                state = state.withCheckable();
+                if (control.checked()) state = state.withChecked();
+            }
+            if (control.target.action == Action::browser)
+                state = control.editor.panel.browser ? state.withExpandable().withExpanded()
+                                                     : state.withExpandable().withCollapsed();
+            return state;
+        }
+    };
+
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        using Role = juce::AccessibilityRole;
+        using Type = juce::AccessibilityActionType;
+        auto role = adjustable() ? Role::slider : checkable() ? Role::toggleButton : Role::button;
+        if (target.action == Action::slot) role = Role::radioButton;
+        juce::AccessibilityActions actions;
+        if (target.action == Action::meter || target.action == Action::handle)
+            role = Role::staticText;
+        else
+            actions.addAction (checkable() ? Type::toggle : Type::press, [this] { press(); });
+        if (getWantsKeyboardFocus())
+            actions.addAction (Type::focus, [this] { if (isShowing() && ! hasKeyboardFocus (false)) grabKeyboardFocus(); });
+        return std::make_unique<Handler> (*this, role, std::move (actions));
+    }
+};
+
+void SessionEditor::syncControls()
+{
+    auto targets = ui::navigation (panel);
+    if (! panel.browser)
+        for (const auto& t : panel.targets)
+            if (t.action == Action::meter) targets.push_back (t);
+    int order = 0;
+    bool changed = false;
+    Control* browser = nullptr;
+    for (const auto& t : targets)
+    {
+        auto it = std::find_if (controls.begin(), controls.end(), [&] (const auto& c)
+        {
+            return ui::sameControl (c->target, t);
+        });
+        if (it == controls.end())
+        {
+            controls.push_back (std::make_unique<Control> (*this, t));
+            it = std::prev (controls.end());
+            addChildComponent (**it);
+        }
+        auto& c = **it;
+        c.target = t;
+        if (t.action == Action::browser) browser = &c;
+        c.setExplicitFocusOrder (++order);
+        c.setBounds (t.bounds.transformedBy (juce::AffineTransform::scale (zoom())).toNearestInt());
+        c.setEnabled ((t.action != Action::undo || panel.canUndo) && (t.action != Action::redo || panel.canRedo));
+        if (! c.isVisible()) { c.setVisible (true); changed = true; }
+        if (c.hasKeyboardFocus (false)) panel.focus = t;
+        const auto value = ui::accessibleValue (panel, t);
+        if (c.lastValue != value)
+        {
+            c.lastValue = value;
+            if (t.action != Action::meter && c.hasKeyboardFocus (false))
+                if (auto* handler = c.getAccessibilityHandler())
+                    handler->notifyAccessibilityEvent (juce::AccessibilityEvent::valueChanged);
+        }
+    }
+    for (const auto& c : controls)
+        if (c->isVisible() && std::none_of (targets.begin(), targets.end(), [&] (const auto& t)
+            { return ui::sameControl (c->target, t); }))
+        {
+            if (c->hasKeyboardFocus (false) && browser != nullptr && browser->isShowing())
+                browser->grabKeyboardFocus();
+            c->setVisible (false);
+            changed = true;
+        }
+    if (changed && entry.isVisible()) entry.toFront (false);
+    if (changed)
+        if (auto* handler = getAccessibilityHandler())
+            handler->notifyAccessibilityEvent (juce::AccessibilityEvent::structureChanged);
+}
+
 SessionEditor::SessionEditor (Processor& owner)
     : juce::AudioProcessorEditor (owner), ownerProcessor (owner), gestures (owner)
 {
     setOpaque (true);
-    setWantsKeyboardFocus (true);
+    setTitle ("Converse");
+    setFocusContainerType (FocusContainerType::focusContainer);
+    setWantsKeyboardFocus (false);
     setResizable (true, false);
     setResizeLimits (750, 564, 2000, 1504);
     getConstrainer()->setFixedAspectRatio (1000.0 / 752);
     setSize (1000, 752);
+    entry.setComponentID ("numericEntry");
     addChildComponent (entry);
     entry.onReturnKey = [this] { finish (true); };
     entry.onEscapeKey = [this] { finish (false); };
-    entry.onFocusLost = [this] { finish (true); };
+    entry.onFocusLost = [this] { if (! entry.hasKeyboardFocus (false)) finish (true); };
     startTimerHz (30);
 }
 
 SessionEditor::~SessionEditor()
 {
     stopTimer();
-    finish (false);
+    entry.onFocusLost = nullptr;
+    editing = Id::Count;
+    controls.clear();
 }
 
 float SessionEditor::zoom() const
@@ -37,7 +253,6 @@ float SessionEditor::zoom() const
 void SessionEditor::refresh()
 {
     panel.browser = false;
-    panel.focus = {};
     repaint();
 }
 
@@ -99,6 +314,7 @@ void SessionEditor::paint (juce::Graphics& g)
     g.addTransform (juce::AffineTransform::scale (scale));
     juce::ScopedValueSetter<float> floorSize (ui::minimumFont, 12.0f / scale);
     panel.paint (g);
+    syncControls();
 }
 
 int SessionEditor::nearest (bool time, double value) const
@@ -121,6 +337,10 @@ void SessionEditor::finish (bool commit)
     const auto id = std::exchange (editing, Id::Count);
     if (id == Id::Count) return;
     if (commit) gestures.enter (id, entry.getText());
+    if (entry.hasKeyboardFocus (false))
+        for (const auto& c : controls)
+            if (c->target.action == Action::dial && c->target.id == id && c->isShowing())
+                c->grabKeyboardFocus();
     entry.setVisible (false);
     repaint();
 }
@@ -133,6 +353,8 @@ void SessionEditor::activate (ui::Target t)
         case Action::dial:
         case Action::value:
             editing = id;
+            entry.setTitle (ui::accessibleName (t) + " value");
+            entry.toFront (false);
             entry.setBounds (t.bounds.withSizeKeepingCentre (105, 26).toFloat().transformedBy (
                 juce::AffineTransform::scale (zoom())).toNearestInt().constrainedWithin (getLocalBounds()));
             entry.setFont (ui::font (std::max (12.f, 14 * zoom())));
@@ -149,6 +371,7 @@ void SessionEditor::activate (ui::Target t)
             break;
         }
         case Action::mixLock: ownerProcessor.setMixLocked (! panel.locked); break;
+        case Action::settings: showSettings(); break;
         case Action::browser: panel.browser = ! panel.browser; break;
         case Action::previous: ownerProcessor.loadFactory ((std::max (0, panel.factoryIndex) + 9) % 10); refresh(); break;
         case Action::next: ownerProcessor.loadFactory ((panel.factoryIndex + 1) % 10); refresh(); break;
@@ -176,26 +399,31 @@ void SessionEditor::mouseMove (const juce::MouseEvent& e)
 
 void SessionEditor::mouseExit (const juce::MouseEvent&) { panel.hot = {}; repaint(); }
 
+void SessionEditor::showSettings()
+{
+    juce::PopupMenu menu;
+    menu.addItem (1, "Bypass", true, panel.choice (Id::Bypass) != 0);
+    for (int i = 75; i <= 200; i += 25)
+        menu.addItem (i, juce::String (i) + "%", true, juce::roundToInt (zoom() * 100) == i);
+    auto options = juce::PopupMenu::Options().withTargetComponent (this);
+    for (const auto& c : controls)
+        if (c->target.action == Action::settings && c->isVisible())
+            options = options.withTargetComponent (c.get());
+    menu.showMenuAsync (options,
+        [safe = juce::Component::SafePointer<SessionEditor> (this)] (int item)
+        {
+            if (safe == nullptr || ! item) return;
+            if (item == 1) safe->gestures.set (Id::Bypass, 1 - safe->panel.choice (Id::Bypass));
+            else safe->setSize (item * 10, item * 752 / 100);
+        });
+}
+
 void SessionEditor::mouseDown (const juce::MouseEvent& e)
 {
     finish (true);
     gestures.end();
-    panel.focus = pressed = {};
-    if (e.mods.isPopupMenu())
-    {
-        juce::PopupMenu menu;
-        menu.addItem (1, "Bypass", true, panel.choice (Id::Bypass) != 0);
-        for (int i = 75; i <= 200; i += 25)
-            menu.addItem (i, juce::String (i) + "%", true, juce::roundToInt (zoom() * 100) == i);
-        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
-            [safe = juce::Component::SafePointer<SessionEditor> (this)] (int item)
-            {
-                if (safe == nullptr || ! item) return;
-                if (item == 1) safe->gestures.set (Id::Bypass, 1 - safe->panel.choice (Id::Bypass));
-                else safe->setSize (item * 10, item * 752 / 100);
-            });
-        return;
-    }
+    pressed = {};
+    if (e.mods.isPopupMenu()) return showSettings();
     pressed = panel.hit (e.position / zoom());
     axis = 0;
     if (pressed.action == Action::dial || pressed.action == Action::handle)
@@ -262,25 +490,25 @@ bool SessionEditor::keyPressed (const juce::KeyPress& k)
     using Key = juce::KeyPress;
     const auto code = k.getKeyCode();
     const auto shift = k.getModifiers().isShiftDown();
-    if (code == Key::escapeKey) { refresh(); return true; }
+    if (editing != Id::Count) return false;
+    if (code == Key::escapeKey && panel.browser) { refresh(); return true; }
+    if (k.getModifiers().isCtrlDown() && k.getModifiers().isAltDown()) return false;
     if (k.getModifiers().isCommandDown() && code == 'Z')
     {
         gestures.end();
         return shift ? ownerProcessor.redo() : ownerProcessor.undo();
     }
-    auto& t = panel.focus;
-    if (code == Key::tabKey && ! panel.targets.empty())
-    {
-        const auto& a = panel.targets;
-        auto it = std::find (a.begin(), a.end(), t);
-        if (shift) it = (it == a.begin() ? a.end() : it) - 1;
-        else if (it == a.end() || ++it == a.end()) it = a.begin();
-        panel.hot = t = *it;
-        repaint();
-        return true;
-    }
+    const auto t = panel.focus;
     if (t.action == Action::none) return false;
-    if (code == Key::returnKey || code == Key::spaceKey) { activate (t); return true; }
+    if (code == Key::tabKey) return false; // JUCE traverses the native children.
+    if (k.getModifiers().isCommandDown() || k.getModifiers().isAltDown() || k.getModifiers().isCtrlDown()) return false;
+    if (code == Key::returnKey || code == Key::spaceKey)
+    {
+        if (t.action == Action::handle) return false;
+        for (const auto& c : controls)
+            if (c->isVisible() && ui::sameControl (c->target, t)) { c->press(); return true; }
+        return false;
+    }
     if (t.action == Action::handle)
     {
         if (code == Key::leftKey || code == Key::rightKey)
@@ -292,11 +520,13 @@ bool SessionEditor::keyPressed (const juce::KeyPress& k)
     }
     if (t.id == Id::Mix && code == 'L')
     {
+        gestures.end();
         ownerProcessor.setMixLocked (! panel.locked);
         repaint();
         return true;
     }
-    if (t.id == Id::Count) return false;
+    if (t.action != Action::dial && t.action != Action::choice) return false;
+    if (code == Key::backspaceKey && t.action == Action::dial) { gestures.reset (t.id); return true; }
     if (code == Key::homeKey || code == Key::endKey) gestures.edge (t.id, code == Key::endKey);
     else if (code == Key::upKey || code == Key::rightKey || code == Key::pageUpKey)
         gestures.nudge (t.id, code == Key::pageUpKey ? 10 : 1, shift);
