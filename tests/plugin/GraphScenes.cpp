@@ -61,6 +61,27 @@ bool savePng (const juce::Image& image, const juce::File& file)
     return stream.getStatus().wasOk();
 }
 
+void saveBlindSheet (const std::array<juce::Image, 5>& images,
+                     const std::array<std::size_t, 5>& blindOrder, const juce::File& file)
+{
+    constexpr int graphHeight = 432;
+    juce::Image blind (juce::Image::ARGB, 2000, graphHeight * 5, true);
+    juce::Graphics blindGraphics (blind);
+    blindGraphics.fillAll (juce::Colour (0xff191b1d));
+    for (std::size_t i = 0; i < blindOrder.size(); ++i)
+    {
+        const auto top = static_cast<int> (i) * graphHeight;
+        blindGraphics.drawImage (images[blindOrder[i]], 0, top, 2000, graphHeight, 0, 96, 2000, graphHeight);
+        blindGraphics.setColour (juce::Colour (0xff191b1d));
+        blindGraphics.fillRect (0, top, 2000, 60);
+        blindGraphics.setColour (juce::Colour (0xffecedea));
+        blindGraphics.setFont (converse::ui::font (42, true));
+        blindGraphics.drawText (juce::String::charToString (static_cast<juce::juce_wchar> ('A' + static_cast<int> (i))),
+                                juce::Rectangle<int> (18, top, 48, 56), juce::Justification::centred);
+    }
+    REQUIRE (savePng (blind, file));
+}
+
 struct Scene
 {
     const char* filename;
@@ -132,22 +153,17 @@ TEST_CASE ("Graph scenes can be reviewed and compared", "[plugin][CNVS41][visual
         REQUIRE (savePng (image, directory.getChildFile (scene.filename)));
     }
 
-    // The order and key are kept in the test source; the image itself exposes letters only.
-    constexpr std::array<std::size_t, 5> blindOrder { 3, 0, 4, 1, 2 };
-    constexpr int graphHeight = 432;
-    juce::Image blind (juce::Image::ARGB, 2000, graphHeight * 5, true);
-    juce::Graphics blindGraphics (blind);
-    blindGraphics.fillAll (juce::Colour (0xff191b1d));
-    for (std::size_t i = 0; i < blindOrder.size(); ++i)
+    saveBlindSheet (modeImages, { 3, 0, 4, 1, 2 }, directory.getChildFile ("graph-blind.png"));
+
+    // Keep the five settings identical except for mode. Vary the common
+    // settings and order between trials to avoid recognition by position.
+    for (std::size_t i = 0; i < modeScenes.size(); ++i)
     {
-        const auto top = static_cast<int> (i) * graphHeight;
-        blindGraphics.drawImage (modeImages[blindOrder[i]], 0, top, 2000, graphHeight, 0, 96, 2000, graphHeight);
-        blindGraphics.setColour (juce::Colour (0xff191b1d));
-        blindGraphics.fillRect (0, top, 2000, 60);
-        blindGraphics.setColour (juce::Colour (0xffecedea));
-        blindGraphics.setFont (converse::ui::font (42, true));
-        blindGraphics.drawText (juce::String::charToString (static_cast<juce::juce_wchar> ('A' + static_cast<int> (i))),
-                                juce::Rectangle<int> (18, top, 48, 56), juce::Justification::centred);
+        auto model = modeScenes[i].model;
+        set (model, Id::Wear, 78);
+        set (model, Id::Time, 310);
+        set (model, Id::Feedback, 74);
+        modeImages[i] = render (model);
     }
-    REQUIRE (savePng (blind, directory.getChildFile ("graph-blind.png")));
+    saveBlindSheet (modeImages, { 1, 2, 0, 3, 4 }, directory.getChildFile ("graph-blind-2.png"));
 }

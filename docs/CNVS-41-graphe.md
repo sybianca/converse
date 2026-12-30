@@ -26,3 +26,11 @@ Les captures sont dans `build/release/tests/tmp/converse_plugin_tests/`. Compare
 | Gain sur deux répétitions successives d’un sinus faible à 1 kHz | Écart inférieur à 0,1 dB en Clean, Bucket et Tape à 96 kHz avec les deux coupes actives |
 | Seuil de maintien et niveaux | Cinq modes à 44,1, 48, 96 et 192 kHz, Clean neutre, Feedback nul et Runaway clock avec ou sans coupes serrées |
 | Dessin hors hôte de 100 images à 2 000 × 432, paramètres en mouvement | 1,65 ms par image en moyenne pour un budget de 33,33 ms. La mesure exclut l’affichage par l’hôte. |
+
+## Reconnaissance humaine
+
+Premier essai sur `graph-blind.png` au réglage par défaut. Trois réponses correctes sur cinq. Digital, Clean et Tape ont été reconnus. Diffuse a été identifié comme Bucket et Bucket comme Diffuse. Ce résultat ne permet pas de conclure à un défaut de dessin.
+
+Deuxième essai sur `graph-blind-2.png`, dans un autre ordre, avec les mêmes réglages pour tous les modes (Wear 78 %, Time 310 ms, Feedback 74 %). Le dessin du plugin reste inchangé. Résultat de 3/5. A (Bucket) a été identifié comme Diffuse et E (Diffuse) comme Bucket. Tape, Clean et Digital ont été reconnus.
+
+La même inversion persiste après changement de position et de réglages. Elle peut tenir à l’association des noms aux formes. La spécification associe le galet à Bucket et le nuage de points qui déborde à Diffuse. Conserver cette correspondance pour rester fidèle à la maquette. Pour un nouvel essai sans apprentissage préalable, présenter la première planche à une autre personne sans lui communiquer la clé.
