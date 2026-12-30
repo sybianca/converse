@@ -44,3 +44,7 @@ build/release/tests/converse_plugin_tests '[CNVS42]'
 ```
 
 Le contrôle macOS crée une vraie fenêtre JUCE et interroge ses éléments accessibles. Il vérifie leurs actions, le parcours clavier dans les deux sens et la restitution du focus. Il ne valide pas les annonces vocales.
+
+## Retour et clôture
+
+L’utilisateur a essayé VoiceOver dans la fenêtre dédiée. Après ajout de la langue française à l’application, la voix française lit aussi les libellés anglais. L’utilisateur accepte cette limite et demande la clôture. Les libellés restent en anglais. Le retour ne confirme pas chaque étape du tableau ni le comportement dans les hôtes.
