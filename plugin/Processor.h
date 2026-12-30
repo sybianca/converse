@@ -44,6 +44,7 @@ public:
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
 
+    double displayRate() const noexcept { return uiRate.load (std::memory_order_relaxed); }
     double displayTempo() const noexcept { return uiTempo.load (std::memory_order_relaxed); }
     float displayReduction() const noexcept { return uiReduction.load (std::memory_order_relaxed); }
 
@@ -92,6 +93,7 @@ private:
     static constexpr double kTailHintSeconds = 30.0;
     Parameters parameters;
     Engine engine;
+    std::atomic<double> uiRate { 48000.0 };
     std::atomic<double> uiTempo { tempo::kDefaultBpm };
     std::atomic<float> uiReduction { 0.0f };
 };

@@ -53,6 +53,7 @@ endif()
 
 if(TARGET Converse)
   converse_add_tests(converse_plugin_tests SOURCES plugin/ProcessorTests.cpp plugin/SessionTests.cpp plugin/FactoryTests.cpp plugin/UserPresetTests.cpp plugin/GestureTests.cpp plugin/EditorTests.cpp
+      plugin/GraphTests.cpp plugin/LoopEstimateTests.cpp plugin/GraphScenes.cpp
     LIBS Converse converse_engine clap_juce_extensions)
   target_include_directories(converse_plugin_tests PRIVATE ${CMAKE_SOURCE_DIR}/plugin)
   target_include_directories(converse_plugin_tests SYSTEM PRIVATE ${JUCE_MODULES_DIR})

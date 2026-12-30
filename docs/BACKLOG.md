@@ -98,6 +98,7 @@ Moteur sans JUCE et rendu hors ligne. Aucun travail d’interface avant la fin d
 - [x] **CNVS-40 Fenêtre et contrôles.** *Fin : R27, tests de gestes repris de la maquette, virgule décimale.*
   - [Rendu natif, captures R27 et contrôles manuels](CNVS-40-interface.md).
 - [ ] **CNVS-41 La conversation.** Même estimation du gain de boucle que le moteur. *Fin : comparaison avec les captures, cinq modes reconnus par une personne qui ne lit pas leur nom, 30 images par seconde sans charge du thread audio.*
+  - [Calcul, comparaison et planche anonyme](CNVS-41-graphe.md). Validation humaine des cinq formes en attente.
 - [ ] **CNVS-42 Accessibilité.** *Fin : parcours complet au clavier, VoiceOver essayé par l’utilisateur.*
 
 ## J5. Presets et diffusion

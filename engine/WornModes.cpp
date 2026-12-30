@@ -301,6 +301,38 @@ void WornShape::updateCoefficients() noexcept
     stale_ = false;
 }
 
+// Linear envelope only. Ignore time-varying notches, all-pass phase, hiss,
+// quantisation and saturation. Parallel paths use their in-phase upper bound.
+double WornShape::linearGainAt (double hz) const noexcept
+{
+    const auto cascade = [hz, this] (const auto& bank)
+    {
+        double g = 1;
+        for (const auto& section : bank.sections) g *= section.gainAt (hz, rate_);
+        return g;
+    };
+    auto shelf = lows_;
+    shelf.high = 1;
+    shelf.low = 1 - lowsTaken_;
+    switch (mode_)
+    {
+        case Mode::Clean: return 1;
+        case Mode::Bucket:
+            return cascade (bucketHigh_) * bucketLow_.gainAt (hz, rate_) * hissRoom_;
+        case Mode::Tape:
+            return shelf.gainAt (hz, rate_) * tapeLow_.gainAt (hz, rate_) * tapeHigh_.gainAt (hz, rate_)
+                 * std::lerp (tapeRoom_ * tapeBump_.gainAt (hz, rate_), tapeFlatRoom_, flat_) * hissRoom_;
+        case Mode::Digital:
+        {
+            const double steep = cascade (steep_);
+            const double input = std::lerp (steep, leaky_.gainAt (hz, rate_), leak_ * (1 - flat_));
+            return shelf.gainAt (hz, rate_) * foldRoom_ * input * std::lerp (steep, 1.0, edges_);
+        }
+        case Mode::Diffuse: return diffuseHigh_.gainAt (hz, rate_);
+    }
+    return 0;
+}
+
 void WornShape::advance (double push, double feedback, bool refresh) noexcept
 {
     push_ = push;

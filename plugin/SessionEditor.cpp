@@ -50,7 +50,7 @@ void SessionEditor::timerCallback()
         if (panel.m.values[static_cast<std::size_t> (i)] != param->convertFrom0to1 (param->getValue()))
             return repaint();
     }
-    if (panel.m.bpm != ownerProcessor.displayTempo() || panel.m.duckDb != ownerProcessor.displayReduction()
+    if (panel.m.sampleRate != ownerProcessor.displayRate() || panel.m.bpm != ownerProcessor.displayTempo() || panel.m.duckDb != ownerProcessor.displayReduction()
         || panel.canUndo != ownerProcessor.canUndo() || panel.canRedo != ownerProcessor.canRedo()
         || panel.locked != ownerProcessor.mixLocked() || panel.slot != ownerProcessor.activeSlot()
         || panel.title != ownerProcessor.presetName())
@@ -65,6 +65,7 @@ void SessionEditor::paint (juce::Graphics& g)
         auto* param = static_cast<juce::RangedAudioParameter*> (p[i]);
         panel.m.values.at (static_cast<std::size_t> (i)) = param->convertFrom0to1 (param->getValue());
     }
+    panel.m.sampleRate = ownerProcessor.displayRate();
     panel.m.bpm = ownerProcessor.displayTempo();
     panel.m.duckDb = ownerProcessor.displayReduction();
     panel.title = ownerProcessor.presetName();
@@ -225,7 +226,8 @@ void SessionEditor::mouseDrag (const juce::MouseEvent& e)
         {
             if (d.getDistanceFromOrigin() < 4) return;
             axis = std::abs (d.x) > std::abs (d.y) ? 1 : 2;
-            gestures.begin (axis == 1 ? Id::Time : Id::Feedback);
+            panel.hot = { Action::dial, axis == 1 ? Id::Time : Id::Feedback, 0, pressed.bounds };
+            gestures.begin (panel.hot.id);
         }
         if (axis == 1)
         {
@@ -238,10 +240,11 @@ void SessionEditor::mouseDrag (const juce::MouseEvent& e)
     repaint();
 }
 
-void SessionEditor::mouseUp (const juce::MouseEvent&)
+void SessionEditor::mouseUp (const juce::MouseEvent& e)
 {
     gestures.end();
     panel.frozen = 0;
+    panel.hot = panel.hit (e.position / zoom());
     pressed = {};
     repaint();
 }

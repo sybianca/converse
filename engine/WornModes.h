@@ -24,6 +24,7 @@ inline constexpr int kDiffuserStages = 4;
 class WornShape
 {
 public:
+    double linearGainAt (double hz) const noexcept;
     void prepare (double internalRate, double inputDelay) noexcept; // delay of the conversion, in internal samples
     void reset() noexcept;
     void set (Mode, double wear, double wobble, double timeMs) noexcept;

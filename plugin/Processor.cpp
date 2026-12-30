@@ -42,6 +42,7 @@ bool Processor::isBusesLayoutSupported (const BusesLayout& layouts) const
 void Processor::prepareToPlay (double sampleRate, int maximumExpectedSamplesPerBlock)
 {
     engine.prepare (sampleRate, maximumExpectedSamplesPerBlock);
+    uiRate.store (sampleRate, std::memory_order_relaxed);
 }
 
 void Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)

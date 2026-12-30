@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "EchoLoop.h"
+#include "LoopResponse.h"
+#include "ParamTable.h"
 
 #include <algorithm>
 #include <array>
@@ -26,6 +28,10 @@ constexpr double kWearHighFromHz = 40000.0, kWearHighToHz = 4500.0;
 
 double between (double from, double to, double amount) noexcept { return from * std::pow (to / from, amount); }
 
+double cleanLowHz (double wear) noexcept { return between (kWearLowFromHz, kWearLowToHz, wear); }
+
+double cleanHighHz (double wear) noexcept { return between (kWearHighFromHz, kWearHighToHz, wear); }
+
 // Slope 1 at the origin and concave: never adds gain, and exactly the input at 0.
 double saturate (double x, double push) noexcept { return push < 1e-6 ? x : std::tanh (push * x) / push; }
 
@@ -35,6 +41,43 @@ double blend (double x, Filter& filter, const Shape& shape, double amount) noexc
     return x + amount * (filter.process (x, shape) - x);
 }
 } // namespace
+
+LoopResponse::LoopResponse (int mode, double wear, double feedback, double lowHz, double highHz, double hostRate)
+    : rate (hostRate * Converter::factorFor (hostRate)), clean (mode == static_cast<int> (Mode::Clean)),
+      wornClean (clean && wear > 0), lowOn (lowHz >= params::kLowCutOffBelowHz),
+      highOn (highHz <= params::kHighCutOffAboveHz)
+{
+    if (lowOn) low = SecondOrderCoefficients::highPass (lowHz, rate);
+    if (highOn) high = SecondOrderCoefficients::lowPass (highHz, rate);
+    if (wornClean)
+    {
+        cleanLow = FirstOrderCoefficients::highPass (cleanLowHz (wear), rate);
+        cleanHigh = FirstOrderCoefficients::lowPass (cleanHighHz (wear), rate);
+    }
+    if (clean) return;
+
+    // The Tape headroom table is expensive and depends only on the internal rate.
+    static thread_local WornShape prepared;
+    static thread_local double previousRate = 0;
+    if (previousRate != rate)
+    {
+        prepared.prepare (rate, 0);
+        previousRate = rate;
+    }
+    shape = prepared;
+    shape.set (static_cast<Mode> (mode), wear, 0, params::info (params::Id::Time).def);
+    shape.reset();
+    shape.advance (0, feedback, true);
+}
+
+double LoopResponse::gainAt (double hz) const noexcept
+{
+    double gain = clean ? 1.0 : shape.linearGainAt (hz);
+    if (wornClean) gain *= cleanLow.gainAt (hz, rate) * cleanHigh.gainAt (hz, rate);
+    if (lowOn) gain *= low.gainAt (hz, rate);
+    if (highOn) gain *= high.gainAt (hz, rate);
+    return std::min (1.0, gain);
+}
 
 double driveMakeup (double drive) noexcept
 {
@@ -173,8 +216,8 @@ void EchoLoop::set (const Settings& s) noexcept
     drive_.setTarget (s.drive, rampLength_);
     lowCut_.set (s.lowCutHz, rampLength_);
     highCut_.set (s.highCutHz, rampLength_);
-    wearLow_.set (s.wear > 0.0 ? between (kWearLowFromHz, kWearLowToHz, s.wear) : 0.0, rampLength_);
-    wearHigh_.set (s.wear > 0.0 ? between (kWearHighFromHz, kWearHighToHz, s.wear) : 0.0, rampLength_);
+    wearLow_.set (s.wear > 0.0 ? cleanLowHz (s.wear) : 0.0, rampLength_);
+    wearHigh_.set (s.wear > 0.0 ? cleanHighHz (s.wear) : 0.0, rampLength_);
     stale_ = moving_ = true;
 }
 

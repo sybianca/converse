@@ -10,6 +10,7 @@ struct Model
 {
     std::array<double, params::kCount> values {};
     double bpm = 120.0;
+    double sampleRate = 48000.0;
     float duckDb = 0;
     params::Id hot = params::Id::Count;
     bool handleHot = false;
