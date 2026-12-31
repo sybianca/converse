@@ -2,7 +2,7 @@
 
 ## Utilisation
 
-Le workflow CI reste le seul contrôle automatique des pushs ordinaires sur main et des pull requests. Il ne consulte aucune référence. DSP conserve son fonctionnement indépendant de JUCE. Aucun traitement nocturne.
+Le workflow CI reste le seul contrôle automatique des pushs ordinaires sur main et des pull requests. Il ne consulte aucune référence. DSP conserve son fonctionnement indépendant de JUCE. Chaque nuit, DSP et Portability passent sur main, Portability sur les trois plateformes. La nuit ne publie aucune référence : si l’une manque, par exemple après une mise à jour des images GitHub, Portability échoue et indique laquelle ; lancer Environment.
 
 1. Après publication des fichiers de workflow, choisir **Actions → Environment → Run workflow** sur `main`. Sélectionner la plateforme ou `all` pour initialiser les trois. Cette opération est manuelle. Elle nécessite les droits d’écriture GitHub Releases et Packages, ainsi que l’autorisation de créer les tags `ref-*`.
 2. Choisir **Actions → Portability** pour tester les produits. Sur un tag `v*`, les trois plateformes sont sélectionnées. Avant de créer ce tag, préparer les références du même code sur main.

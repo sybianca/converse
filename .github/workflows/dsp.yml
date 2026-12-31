@@ -2,6 +2,8 @@
 name: DSP
 
 on:
+  schedule:
+    - cron: '47 4 * * *' # UTC; away from the full hour, when GitHub is busiest
   workflow_dispatch:
   push:
     tags: ['v*']
