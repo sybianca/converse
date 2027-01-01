@@ -146,7 +146,8 @@ def main(prepare):
     if platform == 'Linux':
         identity['image'] = linux_image(prepare)
         # Bind just this checkout. No GitHub token or Docker socket in the build container.
-        prefix = ['docker', 'run', '--rm', '--user', f'{os.getuid()}:{os.getgid()}',
+        # --init: as process 1, xvfb-run never receives the signal that says Xvfb is ready, and waits forever.
+        prefix = ['docker', 'run', '--rm', '--init', '--user', f'{os.getuid()}:{os.getgid()}',
                   '-v', f'{Path.cwd()}:/work', '-w', '/work', '-e', 'HOME=/tmp',
                   '-e', 'CCACHE_DIR=/work/.ccache', '-e', 'CCACHE_MAXSIZE=1G',
                   '-e', 'CCACHE_COMPILERCHECK=content', '-e', 'CMAKE_C_COMPILER_LAUNCHER=ccache',
